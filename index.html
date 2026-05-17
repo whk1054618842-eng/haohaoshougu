@@ -1,0 +1,3947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>金谷之旅 - 太谷古城AI导览</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+  <script type="text/javascript">
+    window._AMapSecurityConfig = {
+      securityJsCode: 'dbb6dac8340b80b018f5c022e973eabd',
+    }
+  </script>
+  <script src="https://webapi.amap.com/maps?v=2.0&key=8adb8575bf19762fb790b6b7f3e68ea9&plugin=AMap.Walking"></script>
+  <style>
+    :root {
+      --primary: #8B2E2E;
+      --primary-light: #A0522D;
+      --primary-hover: #7a2828;
+      --gold: #c9a84c;
+      --gold-light: #e8c97a;
+      --bg: #FAF6F0;
+      --bg-card: #FFFFFF;
+      --bg-deep: #1a1208;
+      --text: #2C1810;
+      --text-secondary: #6B4C3B;
+      --text-light: #9e7c6a;
+      --border: rgba(44,24,16,0.1);
+      --border-gold: rgba(201,168,76,0.3);
+      --shadow: 0 2px 16px rgba(44,24,16,0.08);
+      --shadow-md: 0 4px 24px rgba(44,24,16,0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-title: 'Ma Shan Zheng', 'Noto Serif SC', serif;
+      --font-body: 'Noto Serif SC', serif;
+      --font-ui: 'Noto Sans SC', sans-serif;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .spot-chip.active {
+      background: var(--primary) !important;
+      color: #fff !important;
+      border-color: var(--primary) !important;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #1a1a1a;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    #app {
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .page {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 56px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 150ms ease;
+    }
+    .page.active {
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    .overlay-page {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--bg);
+      z-index: 1100;
+      transform: translateX(100%);
+      transition: transform 300ms ease;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+    .overlay-page.active {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    /* 景区详情页层级低于播放器 */
+    #page-spot-detail {
+      z-index: 1100;
+    }
+
+    /* 播放器和路线详情层级高于景区详情页 */
+    #page-player,
+    #page-route-detail {
+      z-index: 1150;
+    }
+
+    /* 页面顶部标题栏 */
+    .page-header {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      min-height: 52px;
+    }
+    .page-header-back {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .page-header-title {
+      flex: 1;
+      text-align: center;
+      font-family: var(--font-body);
+      font-size: 17px;
+      font-weight: 600;
+      padding: 0 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .page-header-spacer {
+      width: 36px;
+      flex-shrink: 0;
+    }
+
+    /* Tab Bar */
+    #tab-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: calc(56px + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 30;
+      box-shadow: 0 -1px 6px rgba(0,0,0,0.04);
+    }
+    .tab-item {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 0;
+      transition: color 150ms;
+    }
+    .tab-item .tab-icon { font-size: 22px; line-height: 1; }
+    .tab-item.active { color: var(--primary); font-weight: 500; }
+
+    /* Search Bar */
+    .search-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 10px 16px;
+      background: var(--bg);
+    }
+    .search-input {
+      width: 100%;
+      height: 40px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      box-shadow: var(--shadow);
+    }
+    .search-input::before {
+      content: '🔍';
+      margin-right: 8px;
+      font-size: 14px;
+    }
+
+    /* Banner */
+    .banner {
+      margin: 0 16px 10px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    .banner::after {
+      content: '→';
+      font-size: 16px;
+    }
+
+    /* Map */
+    #map-container {
+      width: 100%;
+      height: 45vh;
+      min-height: 280px;
+      background: #e5e5e5;
+      padding-bottom: 20px;
+      overflow: hidden;
+    }
+    /* 强制高德版权定位到左下角 */
+    .amap-copyright,
+    .amap-logo {
+      left: 4px !important;
+      bottom: 4px !important;
+      right: auto !important;
+      top: auto !important;
+      transform: none !important;
+    }
+    /* Point List Section */
+    .point-list-section {
+      padding: 12px 16px 80px;
+    }
+    .section-title {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    /* List Item */
+    .list-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: background 150ms;
+    }
+    .list-item:active { background: #f5f0e8; }
+    .list-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .list-info { flex: 1; min-width: 0; }
+    .list-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .list-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .list-action {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 44px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      transition: opacity 150ms;
+    }
+    .btn-primary:active { opacity: 0.9; }
+    .btn-primary:disabled {
+      background: #ccc;
+      color: #888;
+      cursor: not-allowed;
+    }
+    /* Route Card */
+    .route-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin: 0 16px 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 150ms;
+    }
+    .route-card:active { transform: scale(0.99); }
+    .route-card-cover {
+      width: 100%;
+      height: 140px;
+      background: linear-gradient(135deg, #c8a48c, #8B6F5C);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: 'Noto Serif SC', serif;
+      font-size: 22px;
+    }
+    .route-card-body { padding: 14px 16px; }
+    .route-card-title {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .route-card-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      line-height: 1.5;
+    }
+    .route-card-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 12px;
+    }
+    #route-list {
+      padding-bottom: 20px;
+    }
+
+    /* 路线地图容器 */
+    #route-map-container {
+      width: 100%;
+      background: #e5e5e5;
+    }
+
+    /* 底部讲解点面板 */
+    .route-point-panel {
+      flex-shrink: 0;
+      height: 160px;
+      background: var(--bg-card);
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: height 300ms ease;
+    }
+    .route-point-panel.expanded {
+      height: 380px;
+    }
+    .route-panel-handle {
+      width: 100%;
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 10px 0 8px;
+      cursor: pointer;
+    }
+    .route-panel-handle::after {
+      content: '';
+      display: block;
+      width: 40px;
+      height: 4px;
+      background: #ccc;
+      border-radius: 2px;
+    }
+    .route-panel-title {
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 8px 16px 6px;
+      flex-shrink: 0;
+    }
+    .route-point-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 16px 64px;
+    }
+
+    /* 路线讲解点列表项 */
+    .route-point-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 150ms;
+    }
+    .route-point-item:last-child { border-bottom: none; }
+    .route-point-item:active { background: #f5f0e8; }
+    .route-point-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .route-point-info { flex: 1; }
+    .route-point-name {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .route-point-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .route-point-action {
+      font-size: 18px;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    /* 强制去掉高德 label 的默认边框和背景 */
+    .amap-marker-label {
+      border: none !important;
+      background: transparent !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+    }
+
+    /* Modal */
+    .modal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 1200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .modal.active {
+      display: flex;
+      pointer-events: auto;
+    }
+    .modal-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      animation: fadeIn 200ms;
+    }
+    .modal-content {
+      position: relative;
+      width: 82%;
+      max-width: 340px;
+      background: var(--bg-card);
+      border-radius: 14px;
+      padding: 24px;
+      animation: scaleIn 200ms;
+      z-index: 1;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-header {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 18px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+      font-size: 22px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .option-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .option-card {
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 150ms;
+    }
+    .option-card.selected {
+      border-color: var(--primary);
+      background: rgba(139, 46, 46, 0.04);
+    }
+    .option-card-title {
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .option-card-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .option-card-price {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 8px;
+    }
+
+    /* Player */
+    .player-header {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .player-back {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .player-title {
+      flex: 1;
+      text-align: center;
+      font-family: 'Noto Serif SC', serif;
+      font-size: 17px;
+      font-weight: 600;
+      padding: 0 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .player-spacer { width: 36px; }
+
+    .player-carousel {
+      height: 220px;
+      background: linear-gradient(135deg, #c8a48c, #8B6F5C);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: 'Noto Serif SC', serif;
+      font-size: 24px;
+    }
+    .carousel-dots {
+      position: absolute;
+      bottom: 12px;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+    .carousel-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.4);
+    }
+    .carousel-dot.active { background: #fff; }
+
+    .player-controls {
+      padding: 20px 24px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .time-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      width: 36px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type=range] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 3px;
+      background: #e0d5c8;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+    }
+    .control-buttons {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+    .ctrl-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #f5f0e8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: var(--text);
+      cursor: pointer;
+      border: none;
+    }
+    .ctrl-btn.play {
+      width: 60px;
+      height: 60px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 24px;
+    }
+
+    .player-text {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .pay-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      padding: 12px 16px calc(12px + var(--safe-bottom));
+      background: #fff;
+      border-top: 1px solid var(--border);
+      z-index: 50;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+
+    /* Mine Page */
+    .mine-section {
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .mine-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .mine-card-title {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .tag-success {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-secondary);
+    }
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+    .empty-state-text {
+      font-size: 14px;
+    }
+
+    /* Route Detail Header */
+    .route-detail-header {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .route-detail-title {
+      flex: 1;
+      text-align: center;
+      font-family: 'Noto Serif SC', serif;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    /* 手机外壳 */
+    #phone-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* 桌面端：手机框 */
+    @media (min-width: 481px) {
+      body {
+        overflow: auto;
+        padding: 24px 0;
+      }
+      #phone-shell {
+        width: 390px;
+        height: 844px;
+        border-radius: 44px;
+        border: 8px solid #222;
+        box-shadow: 0 0 0 2px #444, 0 30px 80px rgba(0,0,0,0.6);
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      /* 壳内所有 fixed 元素改为 absolute，确保裁剪在手机框内 */
+      #phone-shell #tab-bar,
+      #phone-shell .modal,
+      #phone-shell .pay-bar {
+        position: absolute;
+      }
+      #phone-shell #mini-player {
+        position: absolute;
+        bottom: 56px;
+        left: 0; right: 0;
+        transform: translateY(calc(100% + 56px));
+        transition: transform 300ms ease;
+        pointer-events: none;
+      }
+      #phone-shell #mini-player.active {
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+      #phone-shell .modal {
+        pointer-events: none;
+      }
+      #phone-shell .modal.active {
+        pointer-events: auto;
+      }
+      /* 让覆盖页面在手机框内而非铺满 viewport */
+      #phone-shell .overlay-page {
+        position: absolute;
+        pointer-events: none;
+      }
+      #phone-shell .overlay-page.active {
+        pointer-events: auto;
+      }
+      /* 允许页面滚动，防止手机框被裁切 */
+      html {
+        height: auto;
+        overflow: auto;
+      }
+
+      /* 地图高度相对手机框固定，而非视口 */
+      #map-container {
+        height: 360px;
+        min-height: 360px;
+        padding-bottom: 20px;
+      }
+    }
+
+    /* 移动端：撑满屏幕，不加框 */
+    @media (max-width: 480px) {
+      body {
+        background: var(--bg);
+        display: block;
+      }
+      #phone-shell {
+        width: 100vw;
+        height: 100vh;
+      }
+    }
+    .page-header-bar {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .page-header-title {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 18px;
+      font-weight: 700;
+      flex: 1;
+    }
+    .spot-list-card {
+      display: flex;
+      align-items: center;
+      background: var(--bg-card);
+      border-radius: 10px;
+      margin: 12px 16px 0;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      cursor: pointer;
+      transition: transform 150ms ease;
+    }
+    .spot-list-card:active { transform: scale(0.98); }
+    .spot-list-cover {
+      width: 90px;
+      height: 90px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .spot-list-cover-text {
+      color: #fff;
+      font-size: 13px;
+      font-family: 'Noto Serif SC', serif;
+      text-align: center;
+      padding: 4px;
+    }
+    .spot-unlocked-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(46,125,50,0.85);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+    }
+    .spot-list-info {
+      flex: 1;
+      padding: 12px;
+    }
+    .spot-list-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .spot-list-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .spot-list-price { font-size: 13px; color: var(--text-secondary); }
+    .spot-list-price .price { color: var(--primary); font-weight: 600; }
+    .price-unlocked { color: #2e7d32; font-weight: 600; font-size: 13px; }
+    .spot-list-arrow {
+      font-size: 22px;
+      color: #ccc;
+      padding-right: 12px;
+    }
+    .map-modal-content {
+      position: relative;
+      width: 92%;
+      height: 80%;
+      max-width: none;
+      background: var(--bg-card);
+      border-radius: 14px;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      animation: scaleIn 200ms;
+      z-index: 1;
+    }
+    .spot-detail-cover {
+      width: 100%;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .spot-detail-meta {
+      padding: 16px;
+    }
+    .spot-detail-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .spot-detail-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .spot-detail-price-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .btn-unlock {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      padding: 8px 20px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .point-list-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 0 16px 8px;
+      border-bottom: 1px solid var(--border);
+      margin: 0 16px;
+    }
+
+    /* 海报轮播 */
+    .banner-carousel {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #c8a48c, #a07860);
+      flex-shrink: 0;
+    }
+    .banner-carousel-track {
+      display: flex;
+      height: 100%;
+      transition: transform 300ms ease;
+    }
+    .banner-carousel-item {
+      min-width: 100%;
+      height: 100%;
+      position: relative;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .banner-carousel-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+    }
+    .banner-carousel-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: 'Noto Serif SC', serif;
+      font-size: 20px;
+      background: linear-gradient(135deg, #8B2E2E, #A0522D);
+    }
+    .banner-carousel-title {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 24px 16px 12px;
+      background: linear-gradient(to top, rgba(0,0,0,0.6), transparent);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      font-family: 'Noto Serif SC', serif;
+    }
+    .banner-dots {
+      position: absolute;
+      bottom: 10px;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .banner-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.5);
+      transition: background 200ms;
+    }
+    .banner-dot.active {
+      background: #fff;
+      width: 16px;
+      border-radius: 3px;
+    }
+
+    /* 活动详情页 */
+    .activity-detail-cover {
+      width: 100%;
+      height: 220px;
+      background: linear-gradient(135deg, #8B2E2E, #A0522D);
+      display: block;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .activity-detail-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+      display: block;
+    }
+    .activity-detail-cover-text {
+      color: #fff;
+      font-size: 22px;
+      font-family: 'Noto Serif SC', serif;
+      padding: 16px;
+      text-align: center;
+    }
+    .activity-detail-body {
+      padding: 20px 16px;
+    }
+    .activity-detail-title {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+    .activity-detail-desc {
+      font-size: 15px;
+      line-height: 1.8;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .activity-links-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 20px 0 10px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .activity-link-item {
+      display: block;
+      padding: 12px 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .activity-link-item:active {
+      background: #f5f0e8;
+    }
+    .activity-map-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--primary);
+      cursor: pointer;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    /* ===== 首页标题栏 ===== */
+    .home-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .home-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar-placeholder {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: var(--font-title);
+      font-size: 18px;
+      flex-shrink: 0;
+      border: 2px solid var(--gold);
+      box-shadow: 0 2px 8px rgba(139,46,46,0.3);
+    }
+    .home-title-wrap { line-height: 1.2; }
+    .home-title {
+      font-family: var(--font-title);
+      font-size: 20px;
+      color: var(--text);
+      letter-spacing: 1px;
+    }
+    .home-subtitle {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+      margin-top: 2px;
+    }
+    .search-icon-btn {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      border-radius: 50%;
+      transition: background 150ms;
+    }
+    .search-icon-btn:active { background: var(--border); }
+
+    /* ===== 可滚动内容区 ===== */
+    .home-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 20px;
+    }
+
+    /* ===== 全城通票横幅 ===== */
+    .vip-banner {
+      margin: 12px 16px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border: 1px solid rgba(201,168,76,0.4);
+      box-shadow: 0 4px 16px rgba(139,46,46,0.2);
+      transition: transform 150ms, box-shadow 150ms;
+    }
+    .vip-banner:active {
+      transform: scale(0.98);
+      box-shadow: 0 2px 8px rgba(139,46,46,0.2);
+    }
+    .vip-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .vip-banner-icon { font-size: 22px; }
+    .vip-banner-title {
+      font-family: var(--font-title);
+      font-size: 16px;
+      color: #fff;
+      letter-spacing: 1px;
+    }
+    .vip-banner-desc {
+      font-size: 11px;
+      color: rgba(255,255,255,0.8);
+      margin-top: 2px;
+      font-family: var(--font-ui);
+    }
+    .vip-banner-arrow {
+      color: var(--gold-light);
+      font-size: 18px;
+    }
+
+    /* ===== 区块标题 ===== */
+    .section-header {
+      padding: 16px 16px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title {
+      font-family: var(--font-title);
+      font-size: 18px;
+      color: var(--text);
+      letter-spacing: 1px;
+    }
+    .section-title::before {
+      content: '';
+      display: inline-block;
+      width: 3px;
+      height: 16px;
+      background: var(--gold);
+      border-radius: 2px;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    /* ===== 景区方形双列网格 ===== */
+    .spot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 0 16px;
+      margin-top: 16px;
+    }
+    .spot-grid-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 200ms ease, box-shadow 200ms ease;
+      aspect-ratio: 1 / 1.1;
+      display: flex;
+      flex-direction: column;
+    }
+    .spot-grid-card:active {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+    .spot-grid-cover {
+      width: 100%;
+      flex: 1;
+      background: linear-gradient(135deg, #c8a48c, #a07860);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .spot-grid-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    .spot-grid-cover-text {
+      font-family: var(--font-title);
+      font-size: 28px;
+      color: rgba(255,255,255,0.9);
+      text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .spot-unlocked-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(46,125,50,0.9);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-family: var(--font-ui);
+    }
+    .spot-grid-info {
+      padding: 8px 10px 10px;
+      background: var(--bg-card);
+    }
+    .spot-grid-name {
+      font-family: var(--font-title);
+      font-size: 15px;
+      color: var(--text);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .spot-grid-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+    }
+    .spot-grid-location {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .spot-grid-points {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    /* ===== 底部提示 ===== */
+    .more-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-light);
+      font-family: var(--font-ui);
+      padding: 20px 0 8px;
+      letter-spacing: 1px;
+    }
+
+    /* ===== 景区详情页 ===== */
+    .spot-info-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .spot-info-name {
+      font-family: var(--font-title);
+      font-size: 22px;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .spot-info-meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+    }
+    .spot-unlock-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .spot-unlocked-tag {
+      color: #2e7d32;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--font-ui);
+    }
+    .spot-info-cover {
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, var(--primary),
+        var(--primary-light));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 12px;
+    }
+    .spot-info-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .spot-info-cover-text {
+      font-family: var(--font-title);
+      font-size: 16px;
+      color: rgba(255,255,255,0.9);
+    }
+    .spot-points-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .spot-point-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 150ms;
+    }
+    .spot-point-item:active { background: #f5f0e8; }
+    .spot-point-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-family: var(--font-ui);
+    }
+    .spot-point-num.locked { background: #ccc; }
+    .spot-point-cover {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #c8a48c, #a07860);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .spot-point-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .spot-point-num-badge {
+      width: 22px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      font-family: var(--font-ui);
+    }
+    .spot-point-num-badge.locked {
+      color: #bbb;
+    }
+    .spot-point-info { flex: 1; }
+    .spot-point-name {
+      font-size: 14px;
+      color: var(--text);
+      font-family: var(--font-body);
+      margin-bottom: 2px;
+    }
+    .spot-point-duration {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+    }
+    .spot-point-action {
+      font-size: 16px;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+    .spot-unlock-hint {
+      text-align: center;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: var(--primary);
+      cursor: pointer;
+      font-family: var(--font-ui);
+    }
+
+    /* ===== 播放器页 ===== */
+    .player-carousel {
+      width: 100%;
+      height: 200px;
+      position: relative;
+      overflow: hidden;
+      background: #e5e5e5;
+      flex-shrink: 0;
+    }
+    .carousel-track {
+      display: flex;
+      height: 100%;
+      transition: transform 300ms ease;
+    }
+    .carousel-slide {
+      min-width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .carousel-dots {
+      position: absolute;
+      bottom: 8px;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+    .carousel-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.5);
+      transition: all 200ms;
+    }
+    .carousel-dot.active {
+      background: #fff;
+      width: 14px;
+      border-radius: 3px;
+    }
+    .player-controls {
+      padding: 12px 16px 8px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .player-progress-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .player-time {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+      white-space: nowrap;
+    }
+    .player-progress {
+      flex: 1;
+      height: 3px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .player-btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+    .player-btn-main {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(139,46,46,0.3);
+      transition: transform 150ms, box-shadow 150ms;
+    }
+    .player-btn-main:active {
+      transform: scale(0.95);
+      box-shadow: 0 2px 8px rgba(139,46,46,0.3);
+    }
+    .player-btn-side {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 150ms;
+    }
+    .player-btn-side:active { background: var(--border); }
+    .player-content {
+      flex: 1;
+      overflow: hidden;
+      background: var(--bg);
+      position: relative;
+      min-height: 0;
+    }
+    .player-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+      min-height: 0;
+      position: relative;
+    }
+    .lyrics-wrap {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+    }
+    .guide-anchor {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0 10px;
+      background: var(--bg);
+    }
+    .guide-avatar-center {
+      position: absolute;
+      left: 12px;
+      top: 0;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: var(--font-title);
+      font-size: 22px;
+      border: 2px solid var(--gold);
+      box-shadow: 0 2px 12px rgba(139,46,46,0.3);
+      z-index: 2;
+      flex-shrink: 0;
+      transition: top 400ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .guide-avatar-center.speaking {
+      animation: speaking 0.6s ease-in-out infinite alternate;
+    }
+    @keyframes speaking {
+      from { transform: scale(1); box-shadow: 0 4px 16px rgba(139,46,46,0.3); }
+      to { transform: scale(1.08); box-shadow: 0 6px 24px rgba(139,46,46,0.5); }
+    }
+    .guide-name-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+    }
+    .lyrics-scroll {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      overflow: hidden;
+    }
+    .lyrics-inner {
+      position: absolute;
+      width: 100%;
+      padding: 0 16px;
+      transition: top 400ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .text-paragraph {
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--text-light);
+      font-family: var(--font-body);
+      transition: color 400ms, opacity 400ms, font-size 400ms,
+                  padding-left 400ms;
+      padding: 10px 0;
+      opacity: 0.4;
+      text-align: left;
+    }
+    .text-paragraph.active {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 17px;
+      opacity: 1;
+      padding-left: 68px;
+    }
+
+    /* ===== 路线页 ===== */
+    .route-selector-bar {
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .route-selector-btn {
+      display: flex;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-family: var(--font-title);
+      color: var(--text);
+      width: 100%;
+      justify-content: space-between;
+    }
+    .route-selector-arrow { color: var(--text-secondary); font-size: 12px; }
+    .route-dropdown {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      max-height: 200px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .route-dropdown-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background 150ms;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-body);
+      font-size: 15px;
+      color: var(--text);
+    }
+    .route-dropdown-item:active { background: #f5f0e8; }
+    .route-dropdown-item.active { color: var(--primary); font-weight: 600; }
+    .route-dropdown-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+    }
+
+  /* 迷你播放条 */
+  #mini-player {
+    position: fixed;
+    bottom: 56px;
+    left: 0; right: 0;
+    height: 64px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 10px;
+    z-index: 1200;
+    box-shadow: 0 -2px 12px rgba(44,24,16,0.08);
+    transform: translateY(calc(100% + 56px));
+    transition: transform 300ms ease;
+    pointer-events: none;
+    cursor: pointer;
+  }
+  #mini-player.active {
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .mini-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-family: var(--font-title);
+    font-size: 17px;
+    border: 2px solid var(--gold);
+    flex-shrink: 0;
+  }
+  .mini-avatar.speaking {
+    animation: speaking 0.6s ease-in-out infinite alternate;
+  }
+  .mini-info {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .mini-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+  .mini-progress {
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .mini-progress-bar {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 1px;
+    transition: width 100ms linear;
+    width: 0%;
+  }
+  .mini-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .mini-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+  }
+  .mini-btn-play {
+    background: var(--primary);
+    color: #fff;
+    font-size: 14px;
+  }
+  .mini-auto-btn {
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 3px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .mini-auto-btn.active {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: rgba(139,46,46,0.06);
+  }
+  </style>
+</head>
+<body>
+  <div id="phone-shell">
+    <div id="app">
+    <!-- 景区页 -->
+    <div id="page-map" class="page active">
+
+      <!-- 顶部标题栏 -->
+      <div class="home-header">
+        <div class="home-header-left">
+          <div class="avatar-placeholder" id="guide-avatar">
+            <span>谷</span>
+          </div>
+          <div class="home-title-wrap">
+            <div class="home-title">好好说谷</div>
+            <div class="home-subtitle">太谷古城 · AI导览</div>
+          </div>
+        </div>
+        <div class="home-header-right">
+          <div class="search-icon-btn" onclick="alert('搜索功能即将上线')">
+            🔍
+          </div>
+        </div>
+      </div>
+
+      <!-- 可滚动内容区 -->
+      <div class="home-scroll">
+
+        <!-- 全城通票横幅 -->
+        <div class="vip-banner" onclick="showPaymentModal('full')">
+          <div class="vip-banner-left">
+            <div class="vip-banner-icon">🏮</div>
+            <div class="vip-banner-text">
+              <div class="vip-banner-title">全城通票</div>
+              <div class="vip-banner-desc">一次解锁，全程畅听</div>
+            </div>
+          </div>
+          <div class="vip-banner-arrow">→</div>
+        </div>
+
+        <!-- 海报轮播 -->
+        <div class="banner-carousel" id="banner-carousel">
+          <div class="banner-carousel-track" id="banner-track"></div>
+          <div class="banner-dots" id="banner-dots"></div>
+        </div>
+
+        <!-- 景区方形双列卡片 -->
+        <div id="spot-card-list" class="spot-grid"></div>
+
+        <!-- 底部提示 -->
+        <div class="more-hint">更多景区陆续开放中 ✦</div>
+
+      </div>
+    </div>
+
+    <!-- 路线页 -->
+    <div id="page-route" class="overlay-page" style="display:flex;flex-direction:column;">
+      <div class="page-header">
+        <div class="page-header-back" onclick="hideRoutePage()">←</div>
+        <div class="page-header-title">路线导览</div>
+        <div class="page-header-spacer"></div>
+      </div>
+      <div class="route-selector-bar" onclick="toggleRouteSelector()">
+        <div style="flex:1; min-width:0;">
+          <div id="route-selector-label" style="font-family:var(--font-title);font-size:17px;color:var(--text);margin-bottom:2px;">选择路线</div>
+          <div id="route-info-meta" style="font-size:12px;color:var(--text-secondary);display:none;"></div>
+          <div id="route-info-desc" style="font-size:12px;color:var(--text-secondary);margin-top:2px;display:none;overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;"></div>
+        </div>
+        <span style="flex-shrink:0;background:var(--primary);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;margin-left:8px;font-weight:500;">切换</span>
+        <span class="route-selector-arrow" style="flex-shrink:0;margin-left:4px;">▾</span>
+      </div>
+      <div class="route-dropdown" id="route-dropdown" style="display:none;">
+        <div id="route-dropdown-list"></div>
+      </div>
+      <div id="route-map-main" style="flex:1;min-height:0;"></div>
+      <div id="route-bottom-panel" class="route-point-panel" style="display:none;">
+        <div class="route-panel-handle"></div>
+        <div class="route-panel-title" id="route-bottom-panel-title"></div>
+        <div id="route-bottom-point-list" class="route-point-list"></div>
+      </div>
+    </div>
+
+    <!-- 我的页 -->
+    <div id="page-mine" class="page" style="padding-top: env(safe-area-inset-top, 0px);">
+      <div style="padding: 20px 16px 12px;">
+        <div style="font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 700;">我的</div>
+      </div>
+      <div id="mine-content"></div>
+    </div>
+
+    <!-- 播放详情页 -->
+    <div id="page-player" class="overlay-page">
+      <div class="player-header">
+        <div class="player-back" onclick="hidePlayer()">←</div>
+        <div class="player-title" id="player-title"></div>
+        <div class="player-spacer"></div>
+      </div>
+      <div class="player-carousel" id="player-carousel">
+        <div class="carousel-track" id="carousel-track"></div>
+        <div class="carousel-dots" id="carousel-dots"></div>
+      </div>
+      <div class="player-controls">
+        <div class="player-progress-row">
+          <span class="player-time" id="time-current">0:00</span>
+          <input type="range" class="player-progress" id="progress-bar"
+                 min="0" max="100" value="0" step="0.1"
+                 oninput="onSeek(this.value)">
+          <span class="player-time" id="time-total">0:00</span>
+        </div>
+        <div class="player-btn-row">
+          <button class="player-btn-side" onclick="playPrevPoint()">⏮</button>
+          <button class="player-btn-main" id="play-btn" onclick="togglePlay()">▶</button>
+          <button class="player-btn-side" onclick="playNextPoint()">⏭</button>
+        </div>
+      </div>
+      <div class="player-content">
+        <div class="lyrics-wrap">
+          <div class="guide-avatar-center" id="guide-speaking-avatar">
+            <span>谷</span>
+          </div>
+          <div class="lyrics-scroll">
+            <div class="lyrics-inner" id="player-text"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 路线详情页 -->
+    <div id="page-route-detail" class="overlay-page">
+      <!-- 顶部标题栏 -->
+      <div class="player-header">
+        <div class="player-back" onclick="hideRouteDetail()">←</div>
+        <div class="player-title" id="route-detail-title">路线导览</div>
+        <div class="player-spacer"></div>
+      </div>
+
+      <!-- 地图区域（上半部分）-->
+      <div id="route-map-container" style="flex:1; min-height:0;"></div>
+
+      <!-- 底部讲解点列表（半屏，可滑动）-->
+      <div id="route-point-panel" class="route-point-panel">
+        <div class="route-panel-handle"></div>
+        <div class="route-panel-title" id="route-panel-subtitle"></div>
+        <div id="route-point-list" class="route-point-list"></div>
+      </div>
+    </div>
+
+    <!-- 景区详情页 -->
+    <div id="page-spot-detail" class="overlay-page">
+      <div class="player-header">
+        <div class="player-back" onclick="hideSpotDetail()">←</div>
+        <div class="player-title" id="spot-detail-title">景区详情</div>
+        <div class="player-spacer"></div>
+      </div>
+      <div class="spot-detail-content" id="spot-detail-content" style="overflow-y:auto;flex:1;padding-bottom:64px;"></div>
+    </div>
+
+    <!-- 活动详情页 -->
+    <div id="page-activity-detail" class="overlay-page">
+      <div class="player-header">
+        <div class="player-back" onclick="hideActivityDetail()">←</div>
+        <div class="player-title" id="activity-detail-title">活动详情</div>
+        <div class="player-spacer"></div>
+      </div>
+      <div id="activity-detail-content" style="flex:1; overflow-y:auto; padding-bottom:40px;"></div>
+    </div>
+
+    <!-- 付费弹窗 -->
+    <div id="modal-payment" class="modal">
+      <div class="modal-overlay" onclick="hidePaymentModal()"></div>
+      <div class="modal-content" id="modal-payment-content"></div>
+    </div>
+
+    <!-- 地图弹窗 -->
+    <div id="map-modal" class="modal">
+      <div class="modal-overlay" onclick="hideSpotMap()"></div>
+      <div class="map-modal-content">
+        <div class="player-header" style="position:absolute;top:0;left:0;right:0;z-index:10;background:rgba(255,255,255,0.95);">
+          <div class="player-back" onclick="hideSpotMap()">←</div>
+          <div class="player-title" id="map-modal-title">地图</div>
+          <div class="player-spacer"></div>
+        </div>
+        <div id="map-modal-container" style="flex:1;width:100%;padding-top:56px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Bar -->
+  <nav id="tab-bar">
+    <div class="tab-item active" data-tab="map" onclick="switchTab('map')">
+      <span class="tab-icon">🏮</span>
+      <span>景区</span>
+    </div>
+    <div class="tab-item" data-tab="route" onclick="showRoutePage()">
+      <span class="tab-icon">🛤️</span>
+      <span>路线</span>
+    </div>
+    <div class="tab-item" data-tab="mine" onclick="switchTab('mine')">
+      <span class="tab-icon">👤</span>
+      <span>我的</span>
+    </div>
+  </nav>
+
+  <!-- 迷你播放条 -->
+  <div id="mini-player" onclick="onMiniPlayerClick(event)">
+    <div class="mini-avatar" id="mini-avatar"><span>谷</span></div>
+    <div class="mini-info">
+      <div class="mini-title" id="mini-title">—</div>
+      <div class="mini-progress">
+        <div class="mini-progress-bar" id="mini-progress-bar"></div>
+      </div>
+    </div>
+    <div class="mini-controls" onclick="event.stopPropagation()">
+      <button class="mini-auto-btn" id="mini-auto-btn"
+        onclick="toggleAutoPlay()">连续播放</button>
+      <button class="mini-btn" onclick="playPrevPoint()">⏮</button>
+      <button class="mini-btn mini-btn-play"
+        id="mini-play-btn" onclick="togglePlay()">▶</button>
+      <button class="mini-btn" onclick="playNextPoint()">⏭</button>
+    </div>
+  </div>
+  </div>
+
+  <script>
+    function escHtml(s) {
+      if (!s) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== 数据层 ====================
+    const STORAGE_KEY = 'jingu_app_data';
+    const UNLOCKED_KEY = 'jingu_unlocked';
+    const COS_DATA_URL =
+      'https://jingu-tour-1316147260.cos.ap-shanghai' +
+      '.myqcloud.com/data.json';
+
+    const DEMO_DATA = {
+      spots: [
+        {
+          id: 'spot_001',
+          name: '太谷古城',
+          desc: '太谷古城始建于明代，是晋商文化的重要发源地，完整保留了明清街巷格局。',
+          coverImage: '',
+          isOnline: true,
+          order: 1,
+          price: { single: '9.9', team: '29.9' },
+          lng: 112.559172,
+          lat: 37.426674
+        }
+      ],
+      points: [
+        {
+          id: 'point_001',
+          spotId: 'spot_001',
+          name: '太谷鼓楼',
+          order: 1,
+          lng: 112.559172,
+          lat: 37.426674,
+          desc: '太谷鼓楼始建于明洪武年间，是太谷古城的标志性建筑。',
+          images: [],
+          previewText: ['欢迎来到太谷鼓楼。这座建于明代的古楼，见证了太谷八百年的历史变迁。', '鼓楼高约15米，三层木构，飞檐翘角，是晋中地区保存最完好的鼓楼之一。'],
+          fullText: ['欢迎来到太谷鼓楼。这座建于明代的古楼，见证了太谷八百年的历史变迁。', '鼓楼高约15米，三层木构，飞檐翘角，是晋中地区保存最完好的鼓楼之一。', '明代太谷商人捐资修建此楼，既是报时之用，更是商人财力的象征。每逢大集，楼上鼓声一响，四方商贾云集，太谷的繁华由此可见一斑。', '站在鼓楼下，仰望这斑驳的木构，你能感受到晋商当年的豪气与智慧。'],
+          previewAudio: '',
+          fullAudio: '',
+          isFree: true,
+          duration: '3分钟'
+        },
+        {
+          id: 'point_002',
+          spotId: 'spot_001',
+          name: '孔祥熙宅院',
+          order: 2,
+          lng: 112.561500,
+          lat: 37.425800,
+          desc: '孔祥熙故居，民国时期著名金融家孔祥熙的出生地。',
+          images: [],
+          previewText: ['孔祥熙宅院是民国财政部长孔祥熙的故居，建于清末，中西合璧风格。', '院内现存正房、厢房共20余间，保存较为完整。'],
+          fullText: ['孔祥熙宅院是民国财政部长孔祥熙的故居，建于清末，中西合璧风格。', '院内现存正房、厢房共20余间，保存较为完整。', '孔祥熙出身太谷富商家庭，早年留学美国，归国后凭借晋商人脉与政治关系，成为民国最具影响力的金融家之一。', '这座宅院见证了他从太谷走向全国的传奇历程，也折射出晋商家族在近代中国历史中的独特角色。'],
+          previewAudio: '',
+          fullAudio: '',
+          isFree: false,
+          duration: '4分钟'
+        },
+        {
+          id: 'point_003',
+          spotId: 'spot_001',
+          name: '三多堂',
+          order: 3,
+          lng: 112.558000,
+          lat: 37.427500,
+          desc: '三多堂是太谷曹氏家族的宅院，以"多福、多寿、多子"命名。',
+          images: [],
+          previewText: ['三多堂，太谷曹氏家族的传世之作，取"多福、多寿、多子"之意。'],
+          fullText: ['三多堂，太谷曹氏家族的传世之作，取"多福、多寿、多子"之意。', '曹氏是太谷四大晋商家族之一，鼎盛时期票号遍布全国，资产逾千万两白银。', '宅院占地面积近万平方米，分东中西三路，共有房屋270余间，砖雕、木雕、石雕工艺精湛，被誉为"晋商民居博物馆"。'],
+          previewAudio: '',
+          fullAudio: '',
+          isFree: false,
+          duration: '5分钟'
+        }
+      ],
+      routes: [
+        {
+          id: 'route_001',
+          name: '晋商财富路线',
+          desc: '追寻晋商足迹，感受百年商业智慧',
+          coverImage: '',
+          estimatedTime: '120',
+          pointIds: ['point_001', 'point_002', 'point_003']
+        }
+      ],
+      config: {
+        fullPrice: { single: '19.9', team: '59.9' }
+      },
+      banners: [
+        {
+          id: 'banner_001',
+          title: '太谷古城文化节',
+          coverImage: '',
+          desc: ['2026年夏季太谷古城文化节正式开幕，精彩活动等你来！', '活动期间每日有晋商文化表演、非遗手工体验、古城夜市等丰富项目。'],
+          links: [
+            { text: '关注我们的抖音账号', url: 'https://douyin.com' },
+            { text: '微信公众号：金谷之旅', url: 'https://mp.weixin.qq.com' }
+          ],
+          lng: 112.559172,
+          lat: 37.426674,
+          isOnline: true,
+          order: 1
+        }
+      ]
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (!d.banners) d.banners = [];
+          return d;
+        }
+      } catch(e) { console.error(e); }
+      return DEMO_DATA;
+    }
+
+    async function loadDataFromCloud() {
+      try {
+        const res = await fetch(COS_DATA_URL +
+          '?t=' + Date.now());
+        if (!res.ok) throw new Error('fetch failed');
+        const d = await res.json();
+        if (!d.banners) d.banners = [];
+        localStorage.setItem(STORAGE_KEY,
+          JSON.stringify(d));
+        return d;
+      } catch(e) {
+        console.warn('云端数据加载失败，使用本地数据:', e);
+        return null;
+      }
+    }
+
+    function getUnlocked() {
+      try {
+        const raw = localStorage.getItem(UNLOCKED_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch(e) {}
+      const initial = { spots: [], full: false, orders: [] };
+      localStorage.setItem(UNLOCKED_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    function saveUnlocked(data) {
+      localStorage.setItem(UNLOCKED_KEY, JSON.stringify(data));
+    }
+
+    function isPointUnlocked(point) {
+      if (point.isFree) return true;
+      const unlocked = getUnlocked();
+      if (unlocked.full) return true;
+      return unlocked.spots.includes(point.spotId);
+    }
+
+    // ==================== 状态层 ====================
+    let appData = loadData();
+    let map = null;
+    let spotMap = null;
+    let spotDetailMap = null;
+    let currentSpotId = null;
+    let currentRouteId = null;
+    let routeMap = null;
+    let routeWalking = null;
+    let routeMarkers = [];
+    let mainRouteMap = null;
+    let mainRouteMarkers = [];
+
+    const playback = {
+      timer: null,
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      isFullVersion: true,
+      pointId: null,
+      previewEndTime: 0,
+      audio: null,
+      userScrolling: false,
+      autoPlay: false,
+    };
+
+    let carouselState = { index: 0, images: [] };
+    let paymentState = { step: 1, scope: 'spot', spotId: null, type: 'single' };
+    let bannerTimer = null;
+    let bannerIndex = 0;
+
+    // ==================== 工具函数 ====================
+    function getSpot(id) { return appData.spots.find(s => s.id === id); }
+    function getPoint(id) { return appData.points.find(p => p.id === id); }
+    function getRoute(id) { return appData.routes.find(r => r.id === id); }
+    function getSpotPoints(spotId) {
+      return appData.points.filter(p => p.spotId === spotId).sort((a,b) => a.order - b.order);
+    }
+    function parseDuration(dur) {
+      const match = String(dur).match(/(\d+)/);
+      return match ? parseInt(match[1]) * 60 : 180;
+    }
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    // ==================== 页面切换 ====================
+    function switchTab(tab) {
+      stopPlayback();
+      hideMiniPlayer();
+      const mp = document.getElementById('mini-player');
+      if (mp) mp.style.bottom = '';
+      appData = loadData();
+      if (tab === 'map') { renderSpotCardList(); renderBannerCarousel(); }
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById('page-' + tab).classList.add('active');
+      document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+      document.querySelector('.tab-item[data-tab="' + tab + '"]').classList.add('active');
+      if (tab === 'mine') renderMine();
+    }
+
+    function showOverlay(id) {
+      document.getElementById(id).classList.add('active');
+    }
+    function hideOverlay(id) {
+      document.getElementById(id).classList.remove('active');
+    }
+
+    // ==================== 景区页列表视图 ====================
+    function renderSpotCardList() {
+      appData = loadData();
+      renderBannerCarousel();
+      const container = document.getElementById('spot-card-list');
+      if (!container) return;
+      const spots = appData.spots.filter(s => s.isOnline).sort((a, b) => a.order - b.order);
+      const unlocked = getUnlocked();
+
+      if (!spots.length) {
+        container.innerHTML = `<div class="empty-state" style="grid-column:1/3;">暂无景区</div>`;
+        return;
+      }
+
+      container.innerHTML = spots.map(spot => {
+        const points = appData.points.filter(p => p.spotId === spot.id);
+        const isUnlocked = unlocked.full || unlocked.spots.includes(spot.id);
+        const hasCover = !!spot.coverImage;
+
+        return `
+          <div class="spot-grid-card" onclick="showSpotDetail('${spot.id}')">
+            <div class="spot-grid-cover">
+              ${hasCover
+                ? `<img src="${spot.coverImage}" alt="${escHtml(spot.name)}">`
+                : `<span class="spot-grid-cover-text">${escHtml(spot.name)}</span>`
+              }
+              ${isUnlocked ? '<span class="spot-unlocked-badge">已解锁</span>' : ''}
+            </div>
+            <div class="spot-grid-info">
+              <div class="spot-grid-name">${escHtml(spot.name)}</div>
+              <div class="spot-grid-meta">
+                <span class="spot-grid-location">📍 太谷</span>
+                <span class="spot-grid-points">🎧 ${points.length} 个讲解点</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showSpotDetail(spotId) {
+      const spot = getSpot(spotId);
+      if (!spot) return;
+      currentSpotId = spotId;
+      const points = appData.points
+        .filter(p => p.spotId === spotId)
+        .sort((a, b) => a.order - b.order);
+      const unlocked = getUnlocked();
+      const isUnlocked = unlocked.full || unlocked.spots.includes(spotId);
+
+      document.getElementById('spot-detail-title').textContent = spot.name;
+      document.getElementById('spot-detail-content').innerHTML = `
+        <div id="spot-detail-map" style="width:100%;height:260px;background:#e5e5e5;flex-shrink:0;"></div>
+        <div class="spot-info-bar">
+          <div class="spot-info-cover">
+            ${spot.coverImage
+              ? `<img src="${spot.coverImage}" alt="${escHtml(spot.name)}">`
+              : `<span class="spot-info-cover-text">
+                  ${escHtml(spot.name.slice(0,2))}</span>`}
+          </div>
+          <div class="spot-info-left" style="flex:1;">
+            <div class="spot-info-name">${escHtml(spot.name)}</div>
+            <div class="spot-info-meta">${points.length} 个讲解点</div>
+          </div>
+          <div class="spot-info-right">
+            ${isUnlocked
+              ? '<span class="spot-unlocked-tag">✓ 已解锁</span>'
+              : `<button class="spot-unlock-btn"
+                  onclick="showPaymentModal('spot','${spotId}')">
+                  解锁景区</button>`}
+          </div>
+        </div>
+        <div class="spot-points-list">
+          ${points.map((p, i) => {
+            const pointUnlocked = p.isFree || isUnlocked;
+            const onclick = pointUnlocked ? `startMiniPlay('${p.id}')` : `showPaymentModal('spot','${spotId}')`;
+            return `
+              <div class="spot-point-item" onclick="${onclick}">
+                <div class="spot-point-num-badge
+                  ${pointUnlocked ? '' : 'locked'}">${i + 1}</div>
+                <div class="spot-point-cover">
+                  ${p.images && p.images[0]
+                    ? `<img src="${p.images[0]}" alt="${escHtml(p.name)}">`
+                    : ''}
+                </div>
+                <div class="spot-point-info">
+                  <div class="spot-point-name">${escHtml(p.name)}</div>
+                  <div class="spot-point-duration">${escHtml(p.duration)}</div>
+                </div>
+                <div class="spot-point-action">${pointUnlocked ? '▶' : '🔒'}</div>
+              </div>`;
+          }).join('')}
+          ${!isUnlocked ? `<div class="spot-unlock-hint" onclick="showPaymentModal('full')">或选择全城通票，解锁所有景区 →</div>` : ''}
+        </div>
+      `;
+
+      // 进入新景区详情页时重置迷你条
+      hideMiniPlayer();
+      stopPlayback();
+
+      const miniSd = document.getElementById('mini-player');
+      if (miniSd) miniSd.style.bottom = '0px';
+      document.getElementById('page-spot-detail').classList.add('active');
+
+      setTimeout(() => {
+        const mapEl = document.getElementById('spot-detail-map');
+        if (!mapEl) return;
+        if (spotDetailMap) { spotDetailMap.destroy(); spotDetailMap = null; }
+        const validPoints = points.filter(p => p.lng && p.lat);
+        if (!validPoints.length) return;
+        spotDetailMap = new AMap.Map(mapEl, {
+          zoom: 16,
+          center: [validPoints[0].lng, validPoints[0].lat],
+          logoPosition: 'LB',
+        });
+        validPoints.forEach((p, i) => {
+          const marker = new AMap.Marker({
+            position: [p.lng, p.lat],
+            title: p.name,
+            label: {
+              content: `<div style="background:#8B2E2E;color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,0.3);">${i+1}</div>`,
+              offset: new AMap.Pixel(-11,-11),
+              direction: 'center'
+            },
+            icon: new AMap.Icon({
+              size: new AMap.Size(1,1),
+              image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+              imageSize: new AMap.Size(1,1)
+            })
+          });
+          marker.on('click', () => startMiniPlay(p.id));
+          marker.setMap(spotDetailMap);
+        });
+      }, 300);
+    }
+
+    function hideSpotDetail() {
+      stopPlayback();
+      hideMiniPlayer();
+      const miniSd = document.getElementById('mini-player');
+      if (miniSd) miniSd.style.bottom = '';
+      document.getElementById('page-spot-detail').classList.remove('active');
+    }
+
+    // ==================== 景区地图弹窗 ====================
+    function showSpotMap(spotId) {
+      const spot = getSpot(spotId);
+      if (!spot) return;
+      document.getElementById('map-modal-title').textContent = spot.name;
+      document.getElementById('map-modal').classList.add('active');
+
+      const lng = spot.lng || 0;
+      const lat = spot.lat || 0;
+      if (!lng || !lat) {
+        const points = appData.points.filter(p => p.spotId === spot.id).sort((a,b) => a.order - b.order);
+        if (points.length) {
+          spot.lng = points[0].lng;
+          spot.lat = points[0].lat;
+        }
+      }
+
+      if (!window.AMap || !AMap.Map) {
+        setTimeout(() => showSpotMap(spotId), 500);
+        return;
+      }
+
+      setTimeout(() => {
+        const container = document.getElementById('map-modal-container');
+        if (!spotMap) {
+          spotMap = new AMap.Map(container, {
+            zoom: 15,
+            center: [spot.lng || 112.559172, spot.lat || 37.426674],
+            viewMode: '2D',
+            logoPosition: 'LB'
+          });
+        } else {
+          spotMap.setCenter([spot.lng || 112.559172, spot.lat || 37.426674]);
+          spotMap.setZoom(15);
+        }
+
+        // 清除旧 marker
+        spotMap.clearMap();
+
+        const unlocked = getUnlocked();
+        const isSpotUnlocked = unlocked.full || unlocked.spots.includes(spot.id);
+
+        // 景区中心 marker
+        new AMap.Marker({
+          position: [spot.lng, spot.lat],
+          title: spot.name,
+          zooms: [3, 20],
+          zIndex: 110,
+          map: spotMap
+        });
+
+        // 讲解点 marker
+        const points = getSpotPoints(spot.id);
+        points.forEach((p) => {
+          new AMap.Marker({
+            position: [p.lng, p.lat],
+            title: p.name,
+            zooms: [3, 20],
+            zIndex: 100,
+            map: spotMap
+          });
+        });
+      }, 300);
+    }
+
+    function hideSpotMap() {
+      document.getElementById('map-modal').classList.remove('active');
+    }
+
+    // ==================== 海报轮播 ====================
+    function renderBannerCarousel() {
+      const banners = (appData.banners || [])
+        .filter(b => b.isOnline)
+        .sort((a, b) => a.order - b.order);
+
+      const track = document.getElementById('banner-track');
+      const dots = document.getElementById('banner-dots');
+      const container = document.getElementById('banner-carousel');
+
+      if (!banners.length) {
+        container.style.display = 'none';
+        return;
+      }
+      container.style.display = 'block';
+      bannerIndex = 0;
+
+      track.innerHTML = banners.map(b => `
+        <div class="banner-carousel-item" onclick="showActivityDetail('${b.id}')">
+          ${b.coverImage
+            ? `<img src="${b.coverImage}" alt="${escHtml(b.title)}">`
+            : `<div class="banner-carousel-placeholder">${escHtml(b.title)}</div>`
+          }
+          ${b.coverImage ? `<div class="banner-carousel-title">${escHtml(b.title)}</div>` : ''}
+        </div>
+      `).join('');
+
+      dots.innerHTML = banners.map((_, i) =>
+        `<div class="banner-dot ${i === 0 ? 'active' : ''}"></div>`
+      ).join('');
+
+      // 自动轮播
+      if (bannerTimer) clearInterval(bannerTimer);
+      if (banners.length > 1) {
+        bannerTimer = setInterval(() => {
+          bannerIndex = (bannerIndex + 1) % banners.length;
+          updateBannerPosition();
+        }, 3000);
+      }
+
+      // 手势滑动
+      let startX = 0;
+      track.addEventListener('touchstart', e => {
+        startX = e.touches[0].clientX;
+        if (bannerTimer) clearInterval(bannerTimer);
+      }, { passive: true });
+      track.addEventListener('touchend', e => {
+        const diff = e.changedTouches[0].clientX - startX;
+        const total = (appData.banners || []).filter(b => b.isOnline).length;
+        if (diff > 50 && bannerIndex > 0) bannerIndex--;
+        else if (diff < -50 && bannerIndex < total - 1) bannerIndex++;
+        updateBannerPosition();
+        if (total > 1) {
+          bannerTimer = setInterval(() => {
+            bannerIndex = (bannerIndex + 1) % total;
+            updateBannerPosition();
+          }, 3000);
+        }
+      }, { passive: true });
+    }
+
+    function updateBannerPosition() {
+      const track = document.getElementById('banner-track');
+      const allDots = document.querySelectorAll('.banner-dot');
+      if (track) track.style.transform = `translateX(-${bannerIndex * 100}%)`;
+      allDots.forEach((d, i) => d.classList.toggle('active', i === bannerIndex));
+    }
+
+    function showActivityDetail(bannerId) {
+      const banner = (appData.banners || []).find(b => b.id === bannerId);
+      if (!banner) return;
+
+      document.getElementById('activity-detail-title').textContent = banner.title;
+
+      const coverHtml = banner.coverImage
+        ? `<div class="activity-detail-cover"><img src="${banner.coverImage}"></div>`
+        : `<div class="activity-detail-cover"><span class="activity-detail-cover-text">${escHtml(banner.title)}</span></div>`;
+
+      const descHtml = (banner.desc || []).map(t =>
+        `<div class="activity-detail-desc">${escHtml(t)}</div>`
+      ).join('');
+
+      const linksHtml = (banner.links || []).length ? `
+        <div class="activity-links-title">相关链接</div>
+        ${banner.links.map(l => `
+          <a class="activity-link-item" href="${l.url}" target="_blank" rel="noopener">${escHtml(l.text)}</a>
+        `).join('')}
+      ` : '';
+
+      const mapHtml = (banner.lng && banner.lat) ? `
+        <div style="margin-top:16px;">
+          <div style="font-size:14px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">活动地点</div>
+          <div id="activity-inline-map-${bannerId}" style="width:100%;height:200px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);"></div>
+        </div>
+      ` : '';
+
+      document.getElementById('activity-detail-content').innerHTML = `
+        ${coverHtml}
+        <div class="activity-detail-body">
+          <div class="activity-detail-title">${escHtml(banner.title)}</div>
+          ${descHtml}
+          ${linksHtml}
+          ${mapHtml}
+        </div>
+      `;
+
+      document.getElementById('page-activity-detail').classList.add('active');
+
+      // 如果有地点，初始化内嵌地图
+      if (banner.lng && banner.lat) {
+        setTimeout(() => {
+          const mapEl = document.getElementById(`activity-inline-map-${bannerId}`);
+          if (!mapEl) return;
+          const inlineMap = new AMap.Map(mapEl, {
+            zoom: 16,
+            center: [banner.lng, banner.lat],
+            logoPosition: 'LB',
+          });
+          new AMap.Marker({
+            position: [banner.lng, banner.lat],
+            title: banner.title,
+            map: inlineMap,
+          });
+        }, 300);
+      }
+    }
+
+    function hideActivityDetail() {
+      document.getElementById('page-activity-detail').classList.remove('active');
+    }
+
+    function showActivityMap(bannerId) {
+      const banner = (appData.banners || []).find(b => b.id === bannerId);
+      if (!banner || !banner.lng || !banner.lat) return;
+      document.getElementById('map-modal-title').textContent = banner.title + ' · 活动地点';
+      document.getElementById('map-modal').classList.add('active');
+      setTimeout(() => {
+        if (!spotMap) {
+          spotMap = new AMap.Map('map-modal-container', {
+            zoom: 16,
+            center: [banner.lng, banner.lat],
+            logoPosition: 'LB',
+          });
+        } else {
+          spotMap.setCenter([banner.lng, banner.lat]);
+        }
+        const marker = new AMap.Marker({
+          position: [banner.lng, banner.lat],
+          title: banner.title,
+        });
+        marker.setMap(spotMap);
+      }, 300);
+    }
+
+    // ==================== 路线页 ====================
+    function renderRouteList() {
+      const routes = appData.routes || [];
+      const label = document.getElementById('route-selector-label');
+      const list = document.getElementById('route-dropdown-list');
+      if (!list) return;
+
+      if (!routes.length) {
+        if (label) label.textContent = '暂无路线';
+        return;
+      }
+      if (!currentRouteId || !routes.find(r => r.id === currentRouteId)) {
+        currentRouteId = routes[0].id;
+      }
+      const current = routes.find(r => r.id === currentRouteId);
+      if (label) label.textContent = current ? current.name : '选择路线';
+
+      list.innerHTML = routes.map(r => `
+        <div class="route-dropdown-item ${r.id === currentRouteId ? 'active' : ''}"
+             onclick="selectRoute('${r.id}')">
+          <span>${escHtml(r.name)}</span>
+          <span class="route-dropdown-meta">${(r.pointIds||[]).length}个讲解点 · ${r.estimatedTime}分钟</span>
+        </div>
+      `).join('');
+
+      setTimeout(() => initMainRouteMap(currentRouteId), 300);
+    }
+
+    function toggleRouteSelector() {
+      const dd = document.getElementById('route-dropdown');
+      if (dd) dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function selectRoute(routeId) {
+      currentRouteId = routeId;
+      const dd = document.getElementById('route-dropdown');
+      if (dd) dd.style.display = 'none';
+      const route = appData.routes.find(r => r.id === routeId);
+      const label = document.getElementById('route-selector-label');
+      if (route && label) label.textContent = route.name;
+      initMainRouteMap(routeId);
+    }
+
+    function initMainRouteMap(routeId) {
+      const route = appData.routes.find(r => r.id === routeId);
+      if (!route) return;
+      const points = (route.pointIds || [])
+        .map(pid => appData.points.find(p => p.id === pid))
+        .filter(p => p && p.lng && p.lat);
+      if (!points.length) return;
+
+      const container = document.getElementById('route-map-main');
+      if (!container) return;
+
+      mainRouteMarkers.forEach(m => { if (mainRouteMap) mainRouteMap.remove(m); });
+      mainRouteMarkers = [];
+
+      if (!mainRouteMap) {
+        mainRouteMap = new AMap.Map(container, {
+          zoom: 16,
+          center: [points[0].lng, points[0].lat],
+          logoPosition: 'LB',
+        });
+      } else {
+        mainRouteMap.clearMap();
+        mainRouteMap.resize();
+        mainRouteMap.setCenter([points[0].lng, points[0].lat]);
+      }
+
+      points.forEach((p, i) => {
+        const marker = new AMap.Marker({
+          position: [p.lng, p.lat],
+          title: p.name,
+          label: {
+            content: `<div style="background:#8B2E2E;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;">${i+1}</div>`,
+            offset: new AMap.Pixel(-13,-13),
+            direction: 'center'
+          },
+          icon: new AMap.Icon({
+            size: new AMap.Size(1,1),
+            image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+            imageSize: new AMap.Size(1,1)
+          })
+        });
+        marker._pointId = p.id;
+        marker.on('click', () => startMiniPlay(p.id));
+        marker.setMap(mainRouteMap);
+        mainRouteMarkers.push(marker);
+      });
+
+      if (points.length >= 2) drawMainRouteWalking(points, 0);
+
+      // 更新路线信息栏
+      const selectorLabel =
+        document.getElementById('route-selector-label');
+      if (selectorLabel) selectorLabel.textContent = route.name;
+      const infoDesc = document.getElementById('route-info-desc');
+      const infoMeta = document.getElementById('route-info-meta');
+      if (infoDesc) {
+        infoDesc.style.display = 'block';
+        infoDesc.textContent = route.desc || '';
+      }
+      if (infoMeta) {
+        infoMeta.style.display = 'block';
+        const allPts = (route.pointIds || [])
+          .map(pid => appData.points.find(p => p.id === pid))
+          .filter(Boolean);
+        const totalMins = allPts.reduce((sum, pt) => {
+          const m = String(pt.duration || '').match(/(\d+)/);
+          return sum + (m ? parseInt(m[1]) : 3);
+        }, 0);
+        infoMeta.textContent =
+          `${allPts.length} 个讲解点 · 约 ${totalMins} 分钟`;
+      }
+
+      // 更新底部讲解点面板
+      const bottomPanel = document.getElementById('route-bottom-panel');
+      const panelTitle = document.getElementById('route-bottom-panel-title');
+      const pointList = document.getElementById('route-bottom-point-list');
+      if (bottomPanel) bottomPanel.style.display = points.length ? 'flex' : 'none';
+      if (panelTitle) panelTitle.textContent = `讲解点 (${points.length})`;
+      if (pointList) {
+        pointList.innerHTML = points.map((p, i) => {
+          const unlocked = isPointUnlocked(p);
+          const free = p.isFree;
+          return `<div class="route-point-item" onclick="startMiniPlay('${p.id}')">
+            <div class="route-point-num">${i+1}</div>
+            <div class="route-point-info">
+              <div class="route-point-name">${escHtml(p.name)}</div>
+              <div class="route-point-meta">${p.duration || '约3分钟'} · ${unlocked ? '已解锁' : (free ? '免费' : '付费')}</div>
+            </div>
+            <div class="route-point-action">${unlocked || free ? '▶' : '🔒'}</div>
+          </div>`;
+        }).join('');
+      }
+      initRouteBottomPanel();
+    }
+
+    function initRouteBottomPanel() {
+      const panel = document.getElementById('route-bottom-panel');
+      const handle = panel ? panel.querySelector('.route-panel-handle')
+        : null;
+      if (!panel || !handle) return;
+
+      // 点击 handle 切换展开/收起
+      handle.style.cursor = 'pointer';
+      handle.addEventListener('click', () => {
+        panel.classList.toggle('expanded');
+        if (mainRouteMap) setTimeout(() => mainRouteMap.resize(), 310);
+      });
+
+      // 触摸拖拽
+      let startY = 0;
+      let startH = 0;
+      handle.addEventListener('touchstart', e => {
+        startY = e.touches[0].clientY;
+        startH = panel.offsetHeight;
+        panel.style.transition = 'none';
+      }, { passive: true });
+      handle.addEventListener('touchmove', e => {
+        const dy = startY - e.touches[0].clientY;
+        const newH = Math.min(380, Math.max(120, startH + dy));
+        panel.style.height = newH + 'px';
+      }, { passive: true });
+      handle.addEventListener('touchend', () => {
+        panel.style.transition = '';
+        const h = panel.offsetHeight;
+        if (h > 260) {
+          panel.style.height = '';
+          panel.classList.add('expanded');
+        } else {
+          panel.style.height = '';
+          panel.classList.remove('expanded');
+        }
+        if (mainRouteMap) setTimeout(() => mainRouteMap.resize(), 310);
+      }, { passive: true });
+
+      // 鼠标拖拽支持（桌面端）
+      let mouseDown = false;
+      let mouseStartY = 0;
+      let mouseStartH = 0;
+      handle.addEventListener('mousedown', e => {
+        mouseDown = true;
+        mouseStartY = e.clientY;
+        mouseStartH = panel.offsetHeight;
+        panel.style.transition = 'none';
+        e.preventDefault();
+      });
+      document.addEventListener('mousemove', e => {
+        if (!mouseDown) return;
+        const dy = mouseStartY - e.clientY;
+        const newH = Math.min(380, Math.max(120, mouseStartH + dy));
+        panel.style.height = newH + 'px';
+      });
+      document.addEventListener('mouseup', () => {
+        if (!mouseDown) return;
+        mouseDown = false;
+        panel.style.transition = '';
+        const h = panel.offsetHeight;
+        if (h > 260) {
+          panel.style.height = '';
+          panel.classList.add('expanded');
+        } else {
+          panel.style.height = '';
+          panel.classList.remove('expanded');
+        }
+        if (mainRouteMap) setTimeout(() => mainRouteMap.resize(), 310);
+      });
+    }
+
+    function drawMainRouteWalking(points, idx) {
+      if (idx >= points.length - 1) return;
+      const walking = new AMap.Walking({
+        map: mainRouteMap,
+        hideMarkers: true,
+        isOutline: true,
+        outlineColor: '#fff',
+        autoFitView: false,
+      });
+      walking.search(
+        [points[idx].lng, points[idx].lat],
+        [points[idx+1].lng, points[idx+1].lat],
+        (status) => {
+          if (status !== 'complete') {
+            new AMap.Polyline({
+              path: [[points[idx].lng, points[idx].lat],[points[idx+1].lng, points[idx+1].lat]],
+              strokeColor: '#8B2E2E',
+              strokeWeight: 4,
+              strokeOpacity: 0.8,
+              strokeDasharray: [10,5],
+              map: mainRouteMap,
+            });
+          }
+          drawMainRouteWalking(points, idx+1);
+        }
+      );
+    }
+
+    // ==================== 路线详情 ====================
+    function renderPointListItem(point, index) {
+      const unlocked = isPointUnlocked(point);
+      const onclick = unlocked ? `startMiniPlay('${point.id}')` : `showPaymentModal('spot','${point.spotId}')`;
+      return `
+        <div class="list-item" onclick="${onclick}">
+          <div class="list-badge">${index}</div>
+          <div class="list-info">
+            <div class="list-title">${escHtml(point.name)}</div>
+            <div class="list-meta">${escHtml(point.duration)}</div>
+          </div>
+          <div class="list-action">${unlocked ? '▶' : '🔒'}</div>
+        </div>
+      `;
+    }
+
+    function showRouteDetail(routeId) {
+      const route = appData.routes.find(r => r.id === routeId);
+      if (!route) return;
+
+      // 获取路线包含的讲解点，按 pointIds 顺序排列
+      const points = route.pointIds
+        .map(pid => appData.points.find(p => p.id === pid))
+        .filter(Boolean);
+
+      if (!points.length) {
+        alert('该路线暂无讲解点');
+        return;
+      }
+
+      document.getElementById('route-detail-title').textContent = route.name;
+      document.getElementById('route-panel-subtitle').textContent =
+        `共 ${points.length} 个讲解点 · 预计 ${route.estimatedTime} 分钟`;
+
+      // 渲染底部讲解点列表
+      const unlocked = getUnlocked();
+      document.getElementById('route-point-list').innerHTML = points.map((p, i) => {
+        const isUnlocked = p.isFree || unlocked.full ||
+          unlocked.spots.includes(p.spotId);
+        return `
+          <div class="route-point-item" onclick="startMiniPlay('${p.id}')">
+            <div class="route-point-num">${i + 1}</div>
+            <div class="route-point-info">
+              <div class="route-point-name">${escHtml(p.name)}</div>
+              <div class="route-point-meta">${escHtml(p.duration)}</div>
+            </div>
+            <div class="route-point-action">${isUnlocked ? '▶' : '🔒'}</div>
+          </div>
+        `;
+      }).join('');
+
+      showOverlay('page-route-detail');
+
+      // 初始化地图（等页面显示后再初始化）
+      setTimeout(() => initRouteMap(points), 300);
+    }
+
+    function initRouteMap(points) {
+      const container = document.getElementById('route-map-container');
+
+      // 清除旧 marker
+      routeMarkers.forEach(m => { if (routeMap) routeMap.remove(m); });
+      routeMarkers = [];
+
+      // 清除旧路线
+      if (routeWalking) {
+        routeWalking.clear();
+        routeWalking = null;
+      }
+
+      const validPoints = points.filter(p => p.lng && p.lat);
+      if (!validPoints.length) return;
+
+      // 初始化地图
+      if (!routeMap) {
+        routeMap = new AMap.Map(container, {
+          zoom: 15,
+          center: [validPoints[0].lng, validPoints[0].lat],
+          logoPosition: 'LB',
+        });
+      } else {
+        routeMap.resize();
+        routeMap.clearMap();
+        routeMap.setCenter([validPoints[0].lng, validPoints[0].lat]);
+        routeMap.setZoom(15);
+      }
+
+      // 添加编号 marker
+      validPoints.forEach((p, i) => {
+        const marker = new AMap.Marker({
+          position: [p.lng, p.lat],
+          title: p.name,
+          label: {
+            content: `<div style="
+              background: #8B2E2E;
+              color: #fff;
+              width: 19px;
+              height: 19px;
+              border-radius: 50%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 11px;
+              font-weight: 600;
+              box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+              border: 1px solid #fff;
+            ">${i + 1}</div>`,
+            offset: new AMap.Pixel(-10, -10),
+            direction: 'center'
+          },
+          icon: new AMap.Icon({
+            size: new AMap.Size(1, 1),
+            image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+            imageSize: new AMap.Size(1, 1)
+          })
+        });
+        marker.on('click', () => startMiniPlay(p.id));
+        marker.setMap(routeMap);
+        routeMarkers.push(marker);
+      });
+
+      // 步行路径规划：逐段连接各点位
+      if (validPoints.length >= 2) {
+        drawWalkingRoute(validPoints, 0);
+      }
+
+      // 自适应显示所有点位
+      setTimeout(() => {
+        if (routeMap && validPoints.length > 1) {
+          const lnglats = validPoints.map(p => [p.lng, p.lat]);
+          routeMap.setBounds(
+            new AMap.Bounds(
+              [Math.min(...lnglats.map(l => l[0])) - 0.002,
+               Math.min(...lnglats.map(l => l[1])) - 0.002],
+              [Math.max(...lnglats.map(l => l[0])) + 0.002,
+               Math.max(...lnglats.map(l => l[1])) + 0.002]
+            )
+          );
+        }
+      }, 500);
+    }
+
+    // 逐段步行路径规划
+    function drawWalkingRoute(points, segIndex) {
+      if (segIndex >= points.length - 1) return;
+
+      const walking = new AMap.Walking({
+        map: routeMap,
+        hideMarkers: true,  // 隐藏高德自带的起终点 marker
+        isOutline: true,
+        outlineColor: '#fff',
+        autoFitView: false,
+      });
+
+      walking.search(
+        [points[segIndex].lng, points[segIndex].lat],
+        [points[segIndex + 1].lng, points[segIndex + 1].lat],
+        (status, result) => {
+          if (status === 'complete') {
+            // 继续规划下一段
+            drawWalkingRoute(points, segIndex + 1);
+          } else {
+            // 步行规划失败时用折线代替
+            new AMap.Polyline({
+              path: [
+                [points[segIndex].lng, points[segIndex].lat],
+                [points[segIndex + 1].lng, points[segIndex + 1].lat]
+              ],
+              strokeColor: '#8B2E2E',
+              strokeWeight: 4,
+              strokeOpacity: 0.8,
+              strokeDasharray: [10, 5],
+              map: routeMap,
+            });
+            drawWalkingRoute(points, segIndex + 1);
+          }
+        }
+      );
+    }
+
+    function hideRouteDetail() {
+      hideOverlay('page-route-detail');
+      // 清理地图资源
+      if (routeWalking) { routeWalking.clear(); routeWalking = null; }
+      routeMarkers.forEach(m => { if (routeMap) routeMap.remove(m); });
+      routeMarkers = [];
+      if (routeMap) { routeMap.clearMap(); }
+    }
+
+    function showRoutePage() {
+      appData = loadData();
+      renderRouteList();
+      document.getElementById('page-route').classList.add('active');
+      const mini = document.getElementById('mini-player');
+      if (mini) mini.style.bottom = '0px';
+      setTimeout(() => {
+        if (mainRouteMap) mainRouteMap.resize();
+      }, 300);
+    }
+
+    function hideRoutePage() {
+      stopPlayback();
+      hideMiniPlayer();
+      const mini = document.getElementById('mini-player');
+      if (mini) mini.style.bottom = '';
+      document.getElementById('page-route').classList.remove('active');
+    }
+
+    // ==================== 播放器 ====================
+    // 自动分段：按句末标点切分，超长段再按逗号切，短段合并
+    function splitIntoParas(arr) {
+      const raw = arr.join('');
+      if (!raw) return [];
+
+      // 兼容所有浏览器的句子分割（不用正则 lookbehind）
+      let sentences = [];
+      let current = '';
+      for (const ch of raw) {
+        current += ch;
+        if (/[。！？]/.test(ch)) {
+          sentences.push(current);
+          current = '';
+        }
+      }
+      if (current.trim()) sentences.push(current);
+
+      let pieces = [];
+      sentences.forEach(s => {
+        if (s.length > 50) {
+          let parts = [];
+          let part = '';
+          for (const ch of s) {
+            part += ch;
+            if (/[，、；]/.test(ch)) {
+              parts.push(part);
+              part = '';
+            }
+          }
+          if (part.trim()) parts.push(part);
+          if (parts.length > 1) {
+            pieces.push(...parts);
+          } else {
+            pieces.push(s);
+          }
+        } else {
+          pieces.push(s);
+        }
+      });
+
+      let result = [];
+      pieces.forEach(p => {
+        if (result.length > 0 && p.length < 10) {
+          result[result.length - 1] += p;
+        } else {
+          result.push(p);
+        }
+      });
+
+      return result.filter(p => p.trim());
+    }
+
+    function showPlayer(pointId) {
+      stopPlayback();
+      const point = getPoint(pointId);
+      if (!point) return;
+
+      const unlocked = isPointUnlocked(point);
+
+      // 付费点未解锁 → 不进播放器，直接触发付费弹窗
+      if (!unlocked) {
+        showPaymentModal('spot', point.spotId);
+        return;
+      }
+
+      playback.pointId = pointId;
+      playback.isPlaying = false;
+      playback.currentTime = 0;
+      playback.duration = parseDuration(point.duration);
+
+      document.getElementById('player-title').textContent = point.name;
+
+      // 轮播
+      carouselState.images = point.images && point.images.length ? point.images : [];
+      renderCarousel();
+
+      // 文字内容（只用 fullText）
+      const texts = point.fullText || [];
+
+      const processedTexts = splitIntoParas(texts);
+      const displayTexts = processedTexts.length > 0 ? processedTexts : texts;
+
+      playback.paraTexts = displayTexts;
+      playback.paraTimestamps = [];
+
+      const container = document.getElementById('player-text');
+      if (displayTexts.length) {
+        container.innerHTML = displayTexts.map((t, i) =>
+          `<div class="text-paragraph" data-index="${i}">${escHtml(t)}</div>`
+        ).join('');
+      } else {
+        container.innerHTML =
+          `<div class="text-paragraph" style="opacity:1;">暂无讲解文字</div>`;
+      }
+
+      // 播放器 UI
+      document.getElementById('time-current').textContent = '0:00';
+      document.getElementById('time-total').textContent = formatTime(playback.duration);
+      document.getElementById('progress-bar').value = 0;
+      document.getElementById('progress-bar').max = playback.duration;
+      updatePlayBtn();
+
+      showOverlay('page-player');
+
+      const avatar = document.getElementById('guide-speaking-avatar');
+      if (avatar) avatar.style.top = '0px';
+
+      // 注册歌词区域手动滑动
+      const lyricsEl = document.querySelector('.lyrics-scroll');
+      if (lyricsEl) {
+        // 避免重复绑定
+        lyricsEl.removeEventListener('touchstart', lyricsEl._touchStart);
+        lyricsEl.removeEventListener('touchmove', lyricsEl._touchMove);
+        lyricsEl.removeEventListener('touchend', lyricsEl._touchEnd);
+
+        let touchStartY = 0;
+        let innerStartTop = 0;
+
+        lyricsEl._touchStart = function(e) {
+          touchStartY = e.touches[0].clientY;
+          const inner = document.getElementById('player-text');
+          innerStartTop = parseInt(inner.style.top || '0', 10);
+          playback.userScrolling = true;
+          if (playback._scrollResumeTimer) {
+            clearTimeout(playback._scrollResumeTimer);
+          }
+        };
+
+        lyricsEl._touchMove = function(e) {
+          e.preventDefault();
+          const deltaY = e.touches[0].clientY - touchStartY;
+          const inner = document.getElementById('player-text');
+          inner.style.transition = 'none';
+          inner.style.top = (innerStartTop + deltaY) + 'px';
+        };
+
+        lyricsEl._touchEnd = function() {
+          const inner = document.getElementById('player-text');
+          inner.style.transition =
+            'top 400ms cubic-bezier(0.4, 0, 0.2, 1)';
+          // 3秒后恢复自动跟随
+          playback._scrollResumeTimer = setTimeout(() => {
+            playback.userScrolling = false;
+          }, 3000);
+        };
+
+        lyricsEl.addEventListener('touchstart', lyricsEl._touchStart,
+          { passive: true });
+        lyricsEl.addEventListener('touchmove', lyricsEl._touchMove,
+          { passive: false });
+        lyricsEl.addEventListener('touchend', lyricsEl._touchEnd,
+          { passive: true });
+
+        // 鼠标滑动支持（桌面端测试用）
+        lyricsEl.removeEventListener('mousedown', lyricsEl._mouseDown);
+        document.removeEventListener('mousemove', lyricsEl._mouseMove);
+        document.removeEventListener('mouseup', lyricsEl._mouseUp);
+
+        let isMouseDown = false;
+        let mouseStartY = 0;
+        let mouseInnerStartTop = 0;
+
+        lyricsEl._mouseDown = function(e) {
+          isMouseDown = true;
+          mouseStartY = e.clientY;
+          const inner = document.getElementById('player-text');
+          mouseInnerStartTop = parseInt(inner.style.top || '0', 10);
+          playback.userScrolling = true;
+          if (playback._scrollResumeTimer) {
+            clearTimeout(playback._scrollResumeTimer);
+          }
+          e.preventDefault();
+        };
+
+        lyricsEl._mouseMove = function(e) {
+          if (!isMouseDown) return;
+          const deltaY = e.clientY - mouseStartY;
+          const inner = document.getElementById('player-text');
+          inner.style.transition = 'none';
+          inner.style.top = (mouseInnerStartTop + deltaY) + 'px';
+        };
+
+        lyricsEl._mouseUp = function() {
+          if (!isMouseDown) return;
+          isMouseDown = false;
+          const inner = document.getElementById('player-text');
+          inner.style.transition =
+            'top 400ms cubic-bezier(0.4, 0, 0.2, 1)';
+          playback._scrollResumeTimer = setTimeout(() => {
+            playback.userScrolling = false;
+          }, 3000);
+        };
+
+        lyricsEl.addEventListener('mousedown', lyricsEl._mouseDown);
+        document.addEventListener('mousemove', lyricsEl._mouseMove);
+        document.addEventListener('mouseup', lyricsEl._mouseUp);
+      }
+    }
+
+    function hidePlayer() {
+      hideOverlay('page-player');
+      if (!playback.pointId) {
+        stopPlayback();
+      }
+    }
+
+    function renderCarousel() {
+      const content = document.getElementById('carousel-track');
+      const dots = document.getElementById('carousel-dots');
+      const point = getPoint(playback.pointId);
+      if (!carouselState.images.length) {
+        content.innerHTML = `<span style="font-family:'Noto Serif SC',serif;">${point ? point.name : ''}</span>`;
+        dots.innerHTML = '';
+        return;
+      }
+      content.innerHTML = carouselState.images.map((img, i) =>
+        `<img src="${img}" style="position:absolute;top:0;left:${i*100}%;width:100%;height:100%;object-fit:cover;transition:left 300ms;">`
+      ).join('');
+      dots.innerHTML = carouselState.images.map((_, i) =>
+        `<div class="carousel-dot ${i===0?'active':''}"></div>`
+      ).join('');
+      carouselState.index = 0;
+    }
+
+    function setCarouselIndex(idx) {
+      if (!carouselState.images.length) return;
+      if (idx < 0) idx = 0;
+      if (idx >= carouselState.images.length) idx = carouselState.images.length - 1;
+      carouselState.index = idx;
+      const imgs = document.getElementById('carousel-track').querySelectorAll('img');
+      imgs.forEach((img, i) => {
+        img.style.left = ((i - idx) * 100) + '%';
+      });
+      document.querySelectorAll('.carousel-dot').forEach((d, i) => {
+        d.classList.toggle('active', i === idx);
+      });
+    }
+
+    // 轮播手势
+    (function(){
+      const el = document.getElementById('player-carousel');
+      let startX = 0;
+      el.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, {passive:true});
+      el.addEventListener('touchend', e => {
+        const diff = e.changedTouches[0].clientX - startX;
+        if (diff > 50) setCarouselIndex(carouselState.index - 1);
+        if (diff < -50) setCarouselIndex(carouselState.index + 1);
+      }, {passive:true});
+    })();
+
+    function togglePlay() {
+      if (playback.isPlaying) pausePlayback();
+      else startPlayback();
+    }
+
+    function startPlayback() {
+      const point = getPoint(playback.pointId);
+      if (!point) return;
+
+      const src = point.fullAudio;
+
+      if (src) {
+        if (!playback.audio || playback.audio.src !== src) {
+          if (playback.audio) {
+            playback.audio.pause();
+            playback.audio.src = '';
+          }
+          const audio = new Audio(src);
+          audio.currentTime = playback.currentTime;
+
+          audio.addEventListener('timeupdate', () => {
+            playback.currentTime = audio.currentTime;
+            updatePlayerUI();
+          });
+
+          audio.addEventListener('ended', () => {
+            playback.isPlaying = false;
+            playback.currentTime = playback.duration;
+            updatePlayBtn();
+            updatePlayerUI();
+            // 自动连续播放
+            if (playback.autoPlay) {
+              const next = getAdjacentPoint('next');
+              if (next) {
+                setTimeout(() => startMiniPlay(next.id), 500);
+              }
+            }
+          });
+
+          audio.addEventListener('loadedmetadata', () => {
+            playback.duration = audio.duration;
+            const pbMax = document.getElementById('progress-bar');
+            const ttEl = document.getElementById('time-total');
+            if (pbMax) pbMax.max = playback.duration;
+            if (ttEl) ttEl.textContent = formatTime(playback.duration);
+            if (playback.paraTexts && playback.paraTexts.length > 0) {
+              const totalChars = playback.paraTexts.reduce((sum, t) => sum + t.length, 0);
+              let elapsed = 0;
+              playback.paraTimestamps = playback.paraTexts.map(t => {
+                const start = elapsed;
+                const duration = (t.length / totalChars) * playback.duration;
+                elapsed += duration;
+                return { start, end: elapsed };
+              });
+            }
+            updatePlayerUI();
+          });
+
+          audio.addEventListener('error', () => {
+            console.warn('音频加载失败，使用模拟播放');
+            fallbackStartPlayback();
+          });
+
+          playback.audio = audio;
+        } else {
+          playback.audio.currentTime = playback.currentTime;
+        }
+
+        playback.audio.play().catch(() => {
+          fallbackStartPlayback();
+        });
+        playback.isPlaying = true;
+        updatePlayBtn();
+      } else {
+        fallbackStartPlayback();
+      }
+    }
+
+    function fallbackStartPlayback() {
+      if (playback.timer) {
+        clearInterval(playback.timer);
+        playback.timer = null;
+      }
+      if (playback.currentTime >= playback.duration) playback.currentTime = 0;
+      playback.isPlaying = true;
+      updatePlayBtn();
+      playback.timer = setInterval(() => {
+        playback.currentTime += 0.1;
+        if (playback.currentTime >= playback.duration) {
+          playback.currentTime = playback.duration;
+          pausePlayback();
+          if (playback.autoPlay) {
+            const next = getAdjacentPoint('next');
+            if (next) {
+              setTimeout(() => startMiniPlay(next.id), 500);
+            }
+          }
+          return;
+        }
+        updatePlayerUI();
+      }, 100);
+    }
+
+    function pausePlayback() {
+      playback.isPlaying = false;
+      if (playback.audio && !playback.audio.paused) {
+        playback.audio.pause();
+      }
+      if (playback.timer) {
+        clearInterval(playback.timer);
+        playback.timer = null;
+      }
+      updatePlayBtn();
+    }
+
+    function stopPlayback() {
+      pausePlayback();
+      playback.currentTime = 0;
+      if (playback.audio) {
+        playback.audio.pause();
+        playback.audio.src = '';
+        playback.audio = null;
+      }
+      playback.paraTimestamps = [];
+      const inner = document.getElementById('player-text');
+      if (inner) inner.style.top = '0px';
+      playback.userScrolling = false;
+      if (playback._scrollResumeTimer) {
+        clearTimeout(playback._scrollResumeTimer);
+        playback._scrollResumeTimer = null;
+      }
+      if (playback._startTimer) {
+        clearTimeout(playback._startTimer);
+        playback._startTimer = null;
+      }
+      updateMiniPlayer();
+    }
+
+    function updatePlayBtn() {
+      const btn = document.getElementById('play-btn');
+      const avatar = document.getElementById('guide-speaking-avatar');
+      const miniBtn = document.getElementById('mini-play-btn');
+      const miniAvatar = document.getElementById('mini-avatar');
+      if (btn) btn.textContent = playback.isPlaying ? '⏸' : '▶';
+      if (avatar) {
+        if (playback.isPlaying) avatar.classList.add('speaking');
+        else avatar.classList.remove('speaking');
+      }
+      if (miniBtn) miniBtn.textContent = playback.isPlaying ? '⏸' : '▶';
+      if (miniAvatar) {
+        if (playback.isPlaying) miniAvatar.classList.add('speaking');
+        else miniAvatar.classList.remove('speaking');
+      }
+    }
+
+    function updatePlayerUI() {
+      const tcEl = document.getElementById('time-current');
+      const pbEl = document.getElementById('progress-bar');
+      if (tcEl) tcEl.textContent = formatTime(playback.currentTime);
+      if (pbEl) pbEl.value = playback.currentTime;
+
+      // 高亮当前段落
+      const textArea = document.getElementById('player-text');
+      if (!textArea) return;
+      const texts = textArea.querySelectorAll('.text-paragraph');
+      updateMiniPlayer();
+      if (!texts.length) return;
+      let currentIdx = 0;
+      if (playback.paraTimestamps && playback.paraTimestamps.length > 0) {
+        currentIdx = playback.paraTimestamps.findIndex(
+          (p, i) => playback.currentTime >= p.start &&
+            (playback.currentTime < p.end ||
+              i === playback.paraTimestamps.length - 1)
+        );
+        if (currentIdx < 0) currentIdx = 0;
+      } else {
+        const total = playback.duration || 1;
+        currentIdx = Math.min(
+          Math.floor((playback.currentTime / total) * texts.length),
+          texts.length - 1
+        );
+      }
+      let changed = false;
+      texts.forEach((t, i) => {
+        const shouldActive = i === currentIdx;
+        if (shouldActive !== t.classList.contains('active')) changed = true;
+        t.classList.toggle('active', shouldActive);
+      });
+      if (changed) {
+        const lyricsScroll = document.querySelector('.lyrics-scroll');
+        const inner = document.getElementById('player-text');
+        const activeEl = texts[currentIdx];
+        if (lyricsScroll && inner && activeEl) {
+          if (playback.userScrolling) return;
+          const scrollH = lyricsScroll.offsetHeight;
+          const activeTop = activeEl.offsetTop;
+          const activeH = activeEl.offsetHeight;
+          const offset = activeTop - (scrollH / 2) + (activeH / 2);
+          inner.style.top = -offset + 'px';
+
+          // 头像对齐高亮段落第一行
+          const avatar = document.getElementById('guide-speaking-avatar');
+          if (avatar) {
+            const avatarH = avatar.offsetHeight;
+            // 头像中心对齐高亮段落第一行文字中心
+            // 第一行文字中心 ≈ 段落顶部 + line-height/2 (约12px)
+            const paraTopInView = scrollH / 2 - activeH / 2;
+            const firstLineCenterY = paraTopInView + 12;
+            avatar.style.top = (firstLineCenterY - avatarH / 2) + 'px';
+          }
+        }
+      }
+      updateMiniPlayer();
+    }
+
+    function startMiniPlay(pointId) {
+      const point = getPoint(pointId);
+      if (!point) return;
+      if (!isPointUnlocked(point)) {
+        showPaymentModal('spot', point.spotId);
+        return;
+      }
+      stopPlayback();
+      playback.pointId = pointId;
+      playback.duration = parseDuration(point.duration);
+      playback.currentTime = 0;
+      // 提前计算分段，供 loadedmetadata 用
+      const texts = point.fullText || [];
+      const processed = splitIntoParas(texts);
+      playback.paraTexts = processed.length ? processed : texts;
+      playback.paraTimestamps = [];
+      showMiniPlayer(pointId);
+      // 如果完整播放器页面是打开状态，同步刷新播放器 UI
+      const playerPage = document.getElementById('page-player');
+      if (playerPage && playerPage.classList.contains('active')) {
+        const titleEl = document.getElementById('player-title');
+        if (titleEl) titleEl.textContent = point.name;
+        const container = document.getElementById('player-text');
+        if (container && playback.paraTexts && playback.paraTexts.length) {
+          container.innerHTML = playback.paraTexts.map((t, i) =>
+            `<div class="text-paragraph" data-index="${i}">
+              ${escHtml(t)}</div>`
+          ).join('');
+          container.style.top = '0px';
+        }
+        renderCarousel();
+        const pbEl = document.getElementById('progress-bar');
+        const tcEl = document.getElementById('time-current');
+        const ttEl = document.getElementById('time-total');
+        if (pbEl) { pbEl.value = 0; pbEl.max = playback.duration; }
+        if (tcEl) tcEl.textContent = '0:00';
+        if (ttEl) ttEl.textContent = formatTime(playback.duration);
+        updatePlayBtn();
+      }
+      // 地图同步到当前讲解点
+      if (mainRouteMap && point.lng && point.lat) {
+        const routePage = document.getElementById('page-route');
+        if (routePage && routePage.classList.contains('active')) {
+          mainRouteMap.setCenter([point.lng, point.lat]);
+          mainRouteMarkers.forEach((m, idx) => {
+            const isActive = m._pointId === pointId;
+            const bg = isActive ? '#c9a84c' : '#8B2E2E';
+            const scale = isActive ? 'scale(1.2)' : 'scale(1)';
+            m.setLabel({
+              content: `<div style="background:${bg};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;transform:${scale};">${idx+1}</div>`,
+              offset: new AMap.Pixel(-13,-13),
+              direction: 'center'
+            });
+          });
+        }
+      }
+      if (playback._startTimer) clearTimeout(playback._startTimer);
+      playback._startTimer = setTimeout(() => startPlayback(), 100);
+    }
+
+    function showMiniPlayer(pointId) {
+      if (!pointId) return;
+      const point = getPoint(pointId);
+      if (!point) return;
+      const titleEl = document.getElementById('mini-title');
+      if (titleEl) titleEl.textContent = point.name;
+      const miniEl = document.getElementById('mini-player');
+      if (miniEl) miniEl.classList.add('active');
+      updateMiniPlayer();
+    }
+
+    function hideMiniPlayer() {
+      document.getElementById('mini-player').classList.remove('active');
+    }
+
+    function updateMiniPlayer() {
+      const bar = document.getElementById('mini-progress-bar');
+      const btn = document.getElementById('mini-play-btn');
+      const avatar = document.getElementById('mini-avatar');
+      const dur = playback.duration || 1;
+      if (bar) bar.style.width =
+        (playback.currentTime / dur * 100) + '%';
+      if (btn) btn.textContent = playback.isPlaying ? '⏸' : '▶';
+      if (avatar) avatar.classList.toggle('speaking', playback.isPlaying);
+    }
+
+    function onMiniPlayerClick(e) {
+      if (!playback.pointId) return;
+      // 直接打开播放器页面，不重置播放状态
+      const playerPage = document.getElementById('page-player');
+      if (!playerPage) return;
+      // 用当前 pointId 初始化播放器 UI（不停止音频）
+      const point = getPoint(playback.pointId);
+      if (!point) return;
+      const texts = point.fullText || [];
+      const container = document.getElementById('player-text');
+      document.getElementById('player-title').textContent = point.name;
+      // 渲染文字
+      if (container) {
+        const processed = splitIntoParas(texts);
+        const displayTexts = processed.length ? processed : texts;
+        playback.paraTexts = displayTexts;
+        if (displayTexts.length) {
+          container.innerHTML = displayTexts.map((t, i) =>
+            `<div class="text-paragraph" data-index="${i}">
+              ${escHtml(t)}</div>`
+          ).join('');
+        }
+        // 如果音频已有真实时长，立即重算时间戳
+        if (playback.duration > 0 && playback.paraTexts &&
+            playback.paraTexts.length > 0) {
+          const totalChars = playback.paraTexts.reduce(
+            (sum, t) => sum + t.length, 0);
+          let elapsed = 0;
+          playback.paraTimestamps = playback.paraTexts.map(t => {
+            const start = elapsed;
+            const dur = (t.length / totalChars) * playback.duration;
+            elapsed += dur;
+            return { start, end: elapsed };
+          });
+        }
+      }
+      // 设置轮播图数据
+      const pointForCarousel = getPoint(playback.pointId);
+      carouselState.images = pointForCarousel &&
+        pointForCarousel.images && pointForCarousel.images.length
+        ? pointForCarousel.images : [];
+      carouselState.index = 0;
+      // 渲染轮播图
+      renderCarousel();
+      // 更新进度条
+      const pbEl = document.getElementById('progress-bar');
+      const tcEl = document.getElementById('time-current');
+      const ttEl = document.getElementById('time-total');
+      if (pbEl) {
+        pbEl.max = playback.duration;
+        pbEl.value = playback.currentTime;
+      }
+      if (tcEl) tcEl.textContent = formatTime(playback.currentTime);
+      if (ttEl) ttEl.textContent = formatTime(playback.duration);
+      updatePlayBtn();
+      // 打开页面
+      playerPage.classList.add('active');
+    }
+
+    function toggleAutoPlay() {
+      playback.autoPlay = !playback.autoPlay;
+      const btn = document.getElementById('mini-auto-btn');
+      if (btn) btn.classList.toggle('active', playback.autoPlay);
+    }
+
+    function onSeek(val) {
+      playback.currentTime = parseFloat(val);
+      if (playback.audio) playback.audio.currentTime = playback.currentTime;
+      updatePlayerUI();
+    }
+
+    function getAdjacentPoint(direction) {
+      const point = getPoint(playback.pointId);
+      if (!point) return null;
+      const spotPoints = appData.points
+        .filter(p => p.spotId === point.spotId)
+        .sort((a, b) => a.order - b.order);
+      const idx = spotPoints.findIndex(p => p.id === playback.pointId);
+      if (idx === -1) return null;
+      const targetIdx = direction === 'prev' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= spotPoints.length) return null;
+      return spotPoints[targetIdx];
+    }
+
+    function playPrevPoint() {
+      const prev = getAdjacentPoint('prev');
+      if (prev) {
+        // 如果播放器页面开着，在播放器内切换
+        const playerOpen = document.getElementById('page-player')
+          .classList.contains('active');
+        if (playerOpen) {
+          showPlayer(prev.id);
+          setTimeout(() => startPlayback(), 100);
+        } else {
+          startMiniPlay(prev.id);
+        }
+      } else {
+        const btn = document.querySelector('.player-btn-side');
+        if (btn) { btn.style.opacity = '0.3';
+          setTimeout(() => btn.style.opacity = '', 300); }
+      }
+    }
+
+    function playNextPoint() {
+      const next = getAdjacentPoint('next');
+      if (next) {
+        const playerOpen = document.getElementById('page-player')
+          .classList.contains('active');
+        if (playerOpen) {
+          showPlayer(next.id);
+          setTimeout(() => startPlayback(), 100);
+        } else {
+          startMiniPlay(next.id);
+        }
+      } else {
+        const btn = document.querySelector('.player-btn-side');
+        if (btn) { btn.style.opacity = '0.3';
+          setTimeout(() => btn.style.opacity = '', 300); }
+      }
+    }
+
+    // ==================== 我的页 ====================
+    function renderMine() {
+      const unlocked = getUnlocked();
+      const container = document.getElementById('mine-content');
+
+      let unlockedHtml = '';
+      if (unlocked.full) {
+        unlockedHtml += `<div class="tag tag-success" style="margin-bottom:10px;">🏮 全城通票 · 已激活</div>`;
+      }
+      if (unlocked.spots.length > 0) {
+        const names = unlocked.spots.map(id => {
+          const spot = getSpot(id);
+          return spot ? spot.name : id;
+        });
+        unlockedHtml += `<div style="font-size:14px; color:var(--text); line-height:1.8;">已解锁景区：<br>${names.map(n => `· ${n}`).join('<br>')}</div>`;
+      }
+      if (!unlocked.full && unlocked.spots.length === 0) {
+        unlockedHtml = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🎐</div>
+            <div class="empty-state-text">还没有解锁内容，去探索吧～</div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="mine-section">
+          <div class="mine-card">
+            <div class="mine-card-title">已解锁内容</div>
+            ${unlockedHtml}
+          </div>
+        </div>
+        <div class="mine-section">
+          <div class="mine-card">
+            <div class="mine-card-title">订单记录</div>
+            <div style="font-size:14px; color:var(--text-secondary); padding:12px 0;">订单记录（即将上线）</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 付费弹窗 ====================
+    function showPaymentModal(scope, spotId) {
+      paymentState = { step: 1, scope: scope || 'spot', spotId: spotId || null, type: 'single' };
+      if (scope === 'full') paymentState.scope = 'full';
+      renderPaymentModal();
+      document.getElementById('modal-payment').classList.add('active');
+    }
+
+    function hidePaymentModal() {
+      document.getElementById('modal-payment').classList.remove('active');
+    }
+
+    function renderPaymentModal() {
+      const content = document.getElementById('modal-payment-content');
+      if (paymentState.step === 1) {
+        const spot = paymentState.spotId ? getSpot(paymentState.spotId) : null;
+        const spotName = spot ? spot.name : '请从景区进入';
+        const spotDisabled = !spot;
+        content.innerHTML = `
+          <div class="modal-close" onclick="hidePaymentModal()">×</div>
+          <div class="modal-header">解锁内容</div>
+          <div class="option-grid">
+            <div class="option-card ${paymentState.scope==='spot'?'selected':''} ${spotDisabled?'disabled':''}"
+                 onclick="${spotDisabled?'':"selectPaymentScope('spot')"}"
+                 style="${spotDisabled?'opacity:0.4;cursor:not-allowed;':''}">
+              <div class="option-card-title">单景区</div>
+              <div class="option-card-desc">${spotName}</div>
+            </div>
+            <div class="option-card ${paymentState.scope==='full'?'selected':''}" onclick="selectPaymentScope('full')">
+              <div class="option-card-title">全城通票</div>
+              <div class="option-card-desc">所有景区</div>
+            </div>
+          </div>
+          <button class="btn-primary" onclick="goPaymentStep2()">下一步</button>
+        `;
+      } else {
+        const spot = paymentState.spotId ? getSpot(paymentState.spotId) : null;
+        const prices = paymentState.scope === 'full'
+          ? appData.config.fullPrice
+          : (spot ? spot.price : { single: '9.9', team: '29.9' });
+        const singlePrice = prices.single;
+        const teamPrice = prices.team;
+        content.innerHTML = `
+          <div class="modal-close" onclick="hidePaymentModal()">×</div>
+          <div style="display:flex;align-items:center;margin-bottom:20px;">
+            <span style="font-size:18px;cursor:pointer;margin-right:8px;" onclick="paymentState.step=1;renderPaymentModal();">←</span>
+            <div class="modal-header" style="margin:0; flex:1;">选择人数</div>
+          </div>
+          <div class="option-grid">
+            <div class="option-card ${paymentState.type==='single'?'selected':''}" onclick="selectPaymentType('single')">
+              <div class="option-card-title">单人</div>
+              <div class="option-card-price">¥${singlePrice}</div>
+            </div>
+            <div class="option-card ${paymentState.type==='team'?'selected':''}" onclick="selectPaymentType('team')">
+              <div class="option-card-title">团队</div>
+              <div class="option-card-price">¥${teamPrice}</div>
+            </div>
+          </div>
+          <button class="btn-primary" onclick="doPay()">💚 微信支付 ¥${paymentState.type==='single'?singlePrice:teamPrice}</button>
+        `;
+      }
+    }
+
+    function selectPaymentScope(scope) {
+      paymentState.scope = scope;
+      renderPaymentModal();
+    }
+
+    function selectPaymentType(type) {
+      paymentState.type = type;
+      renderPaymentModal();
+    }
+
+    function goPaymentStep2() {
+      if (paymentState.scope === 'spot' && !paymentState.spotId) {
+        alert('请先从景区页面选择要解锁的景区');
+        return;
+      }
+      paymentState.step = 2;
+      renderPaymentModal();
+    }
+
+    function doPay() {
+      appData = loadData();
+      alert('支付功能即将上线');
+      hidePaymentModal();
+      renderSpotCardList();
+      renderBannerCarousel();
+      // 如果播放器是打开的，刷新播放器（优先）
+      if (playback.pointId && document.getElementById('page-player').classList.contains('active')) {
+        showPlayer(playback.pointId);
+      } else if (currentSpotId && document.getElementById('page-spot-detail').classList.contains('active')) {
+        showSpotDetail(currentSpotId);
+      }
+    }
+
+    // ==================== 初始化 ====================
+    async function init() {
+      currentSpotId = null;
+      appData = loadData();
+      renderSpotCardList();
+      switchTab('map');
+      const cloudData = await loadDataFromCloud();
+      if (cloudData) {
+        appData = cloudData;
+        renderSpotCardList();
+        renderBannerCarousel();
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>

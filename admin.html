@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>金谷之旅 · 后台管理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <script>
+    window._AMapSecurityConfig = { securityJsCode: 'dbb6dac8340b80b018f5c022e973eabd' };
+  </script>
+  <script src="https://webapi.amap.com/maps?v=2.0&key=8adb8575bf19762fb790b6b7f3e68ea9"></script>
+  <script src="https://cdn.jsdelivr.net/npm/cos-js-sdk-v5/dist/cos-js-sdk-v5.min.js"></script>
+  <style>
+    :root {
+      --primary: #8B2E2E;
+      --bg: #F5F5F5;
+      --sidebar-bg: #2C1810;
+      --card-bg: #FFFFFF;
+      --text: #1a1a1a;
+      --text-secondary: #666;
+      --border: #e0e0e0;
+      --success: #2e7d32;
+      --danger: #c62828;
+      --radius: 8px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+    #top-bar {
+      height: 56px;
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+    }
+    #top-bar h1 { font-size: 18px; font-weight: 600; }
+    #save-toast {
+      font-size: 14px;
+      color: var(--success);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #save-toast.show { opacity: 1; }
+    #layout {
+      display: flex;
+      height: 100vh;
+      padding-top: 56px;
+    }
+    #sidebar {
+      width: 220px;
+      background: var(--sidebar-bg);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 0;
+    }
+    .nav-item {
+      padding: 14px 24px;
+      color: rgba(255,255,255,0.7);
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.15s;
+      border-left: 3px solid transparent;
+    }
+    .nav-item:hover { color: #fff; background: rgba(255,255,255,0.05); }
+    .nav-item.active {
+      color: #fff;
+      background: rgba(255,255,255,0.1);
+      border-left-color: var(--primary);
+    }
+    #content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .page-title { font-size: 20px; font-weight: 600; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s;
+    }
+    .btn:active { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-default { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .data-table th {
+      text-align: left;
+      padding: 12px 16px;
+      border-bottom: 2px solid var(--border);
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .data-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .data-table tr:hover { background: #fafafa; }
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .tag-success { background: #e8f5e9; color: var(--success); }
+    .tag-default { background: #f5f5f5; color: var(--text-secondary); }
+    .free-tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 150ms;
+      user-select: none;
+    }
+    .free-tag.free {
+      background: #e8f5e9;
+      color: #2e7d32;
+      border: 1px solid #a5d6a7;
+    }
+    .free-tag.paid {
+      background: #ffebee;
+      color: #c62828;
+      border: 1px solid #ef9a9a;
+    }
+    .free-tag:hover { opacity: 0.8; }
+    .thumb {
+      width: 60px;
+      height: 40px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: linear-gradient(135deg, #c8a48c, #8B6F5C);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 12px;
+    }
+    .form-group { margin-bottom: 20px; }
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+    .form-label .required { color: var(--danger); margin-left: 2px; }
+    .form-input, .form-textarea, .form-select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--primary); }
+    .form-input.error, .form-textarea.error, .form-select.error { border-color: var(--danger); }
+    .form-textarea { min-height: 80px; resize: vertical; }
+    .form-row { display: flex; gap: 16px; }
+    .form-row .form-group { flex: 1; }
+    .toggle {
+      width: 44px;
+      height: 24px;
+      background: #ccc;
+      border-radius: 12px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .toggle.active { background: var(--success); }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 20px; height: 20px;
+      background: #fff;
+      border-radius: 50%;
+      transition: left 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .toggle.active::after { left: 22px; }
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 120px);
+      gap: 10px;
+    }
+    .image-grid-item {
+      width: 120px;
+      height: 120px;
+      border-radius: var(--radius);
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .image-grid-item img { width: 100%; height: 100%; object-fit: cover; }
+    .image-grid-item .del-btn {
+      position: absolute;
+      top: 4px; right: 4px;
+      width: 22px; height: 22px;
+      background: rgba(0,0,0,0.5);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .image-upload-btn {
+      width: 120px;
+      height: 120px;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      font-size: 24px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .image-upload-btn:hover { border-color: var(--primary); }
+    .audio-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: #fafafa;
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+    }
+    .audio-info { flex: 1; font-size: 13px; }
+    .audio-name { font-weight: 500; margin-bottom: 4px; }
+    .audio-meta { color: var(--text-secondary); }
+    .paragraph-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .paragraph-item textarea { flex: 1; min-height: 60px; }
+    .paragraph-item .btn-danger { margin-top: 4px; }
+    .route-picker {
+      display: flex;
+      gap: 20px;
+    }
+    .route-picker-col {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      min-height: 300px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .route-picker-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 14px;
+      background: #fafafa;
+    }
+    .route-picker-item {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.1s;
+    }
+    .route-picker-item:hover { background: #f5f5f5; }
+    .route-picker-item .item-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .route-picker-item.dragging { opacity: 0.5; }
+    .route-picker-item .del-btn {
+      float: right;
+      color: var(--danger);
+      font-size: 12px;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+    #modal-confirm {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    #modal-confirm.active { display: flex; }
+    .modal-box {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      width: 400px;
+      max-width: 90%;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+    .modal-box-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+    .modal-box-msg { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.6; }
+    .modal-box-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .form-error { color: var(--danger); font-size: 13px; margin-top: 6px; }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+    .empty-state-icon { font-size: 48px; margin-bottom: 12px; }
+    #route-list { padding-bottom: 20px; }
+    #point-map-picker {
+      display: none;
+      width: 100%;
+      height: 320px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    #point-map-picker.show { display: block; }
+    #spot-map-picker {
+      display: none;
+      width: 100%;
+      height: 320px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    #spot-map-picker.show { display: block; }
+  </style>
+</head>
+<body>
+  <header id="top-bar">
+    <h1>🏮 金谷之旅 · 后台管理</h1>
+    <div id="save-toast">✓ 已保存</div>
+  </header>
+  <div id="layout">
+    <nav id="sidebar">
+      <div class="nav-item active" data-section="spots" onclick="switchSection('spots')">景区管理</div>
+      <div class="nav-item" data-section="points" onclick="switchSection('points')">讲解点</div>
+      <div class="nav-item" data-section="routes" onclick="switchSection('routes')">路线</div>
+      <div class="nav-item" data-section="banners" onclick="switchSection('banners')">海报管理</div>
+      <div class="nav-item" data-section="config" onclick="switchSection('config')">配置</div>
+    </nav>
+    <main id="content">
+      <div id="section-spots" class="section active"></div>
+      <div id="section-points" class="section"></div>
+      <div id="section-routes" class="section"></div>
+      <div id="section-banners" class="section"></div>
+      <div id="section-config" class="section"></div>
+    </main>
+  </div>
+  <div id="modal-confirm">
+    <div class="modal-box">
+      <div class="modal-box-title" id="confirm-title">确认</div>
+      <div class="modal-box-msg" id="confirm-msg"></div>
+      <div class="modal-box-actions">
+        <button class="btn btn-default" onclick="hideConfirm()">取消</button>
+        <button class="btn btn-danger" id="confirm-btn">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function escHtml(s) {
+      if (!s) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    const STORAGE_KEY = 'jingu_app_data';
+    const UNLOCKED_KEY = 'jingu_unlocked';
+
+    const COS_CONFIG = {
+      SecretId: 'AKID570g9SbbN0WpvnS8fz74oKckgQwISQDp',
+      SecretKey: 'UlomatzuiOr7A2iAQRI1Xq0zkIclgR2T',
+      Bucket: 'jingu-tour-1316147260',
+      Region: 'ap-shanghai',
+    };
+
+    const cos = new COS({
+      SecretId: COS_CONFIG.SecretId,
+      SecretKey: COS_CONFIG.SecretKey,
+    });
+
+    function uploadToCOS(file, folder) {
+      return new Promise((resolve, reject) => {
+        const ext = file.name.split('.').pop().toLowerCase();
+        const key = `${folder}/${Date.now()}_${Math.random().toString(36).substr(2,6)}.${ext}`;
+        cos.uploadFile({
+          Bucket: COS_CONFIG.Bucket,
+          Region: COS_CONFIG.Region,
+          Key: key,
+          Body: file,
+          onProgress: (info) => {
+            console.log(`上传进度: ${Math.round(info.percent * 100)}%`);
+          },
+        }, (err, data) => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve(`https://${COS_CONFIG.Bucket}.cos.${COS_CONFIG.Region}.myqcloud.com/${key}`);
+          }
+        });
+      });
+    }
+
+    async function uploadImageToCOS(file, folder = 'images') {
+      if (file.size > 10 * 1024 * 1024) {
+        alert('图片过大，请压缩后上传（建议 < 5MB）');
+        return null;
+      }
+      try {
+        showSaveToast('上传中...');
+        const url = await uploadToCOS(file, folder);
+        showSaveToast('上传成功 ✓');
+        return url;
+      } catch (err) {
+        alert('上传失败：' + (err.message || '请检查网络'));
+        return null;
+      }
+    }
+
+    async function uploadAudioToCOS(file, folder = 'audio') {
+      if (file.size > 100 * 1024 * 1024) {
+        alert('音频文件过大（建议 < 50MB）');
+        return null;
+      }
+      try {
+        showSaveToast('音频上传中，请稍候...');
+        const url = await uploadToCOS(file, folder);
+        showSaveToast('上传成功 ✓');
+        return url;
+      } catch (err) {
+        alert('上传失败：' + (err.message || '请检查网络'));
+        return null;
+      }
+    }
+
+    const DEMO_DATA = {
+      spots: [
+        { id: 'spot_001', name: '太谷古城', desc: '太谷古城始建于明代，是晋商文化的重要发源地，完整保留了明清街巷格局。', coverImage: '', isOnline: true, order: 1, price: { single: '9.9', team: '29.9' }, lng: 112.559172, lat: 37.426674 }
+      ],
+      points: [
+        { id: 'point_001', spotId: 'spot_001', name: '太谷鼓楼', order: 1, lng: 112.559172, lat: 37.426674, desc: '太谷鼓楼始建于明洪武年间，是太谷古城的标志性建筑。', images: [], previewText: ['欢迎来到太谷鼓楼。这座建于明代的古楼，见证了太谷八百年的历史变迁。','鼓楼高约15米，三层木构，飞檐翘角，是晋中地区保存最完好的鼓楼之一。'], fullText: ['欢迎来到太谷鼓楼。这座建于明代的古楼，见证了太谷八百年的历史变迁。','鼓楼高约15米，三层木构，飞檐翘角，是晋中地区保存最完好的鼓楼之一。','明代太谷商人捐资修建此楼，既是报时之用，更是商人财力的象征。每逢大集，楼上鼓声一响，四方商贾云集，太谷的繁华由此可见一斑。','站在鼓楼下，仰望这斑驳的木构，你能感受到晋商当年的豪气与智慧。'], previewAudio: '', fullAudio: '', isFree: true, duration: '3分钟' },
+        { id: 'point_002', spotId: 'spot_001', name: '孔祥熙宅院', order: 2, lng: 112.561500, lat: 37.425800, desc: '孔祥熙故居，民国时期著名金融家孔祥熙的出生地。', images: [], previewText: ['孔祥熙宅院是民国财政部长孔祥熙的故居，建于清末，中西合璧风格。','院内现存正房、厢房共20余间，保存较为完整。'], fullText: ['孔祥熙宅院是民国财政部长孔祥熙的故居，建于清末，中西合璧风格。','院内现存正房、厢房共20余间，保存较为完整。','孔祥熙出身太谷富商家庭，早年留学美国，归国后凭借晋商人脉与政治关系，成为民国最具影响力的金融家之一。','这座宅院见证了他从太谷走向全国的传奇历程，也折射出晋商家族在近代中国历史中的独特角色。'], previewAudio: '', fullAudio: '', isFree: false, duration: '4分钟' },
+        { id: 'point_003', spotId: 'spot_001', name: '三多堂', order: 3, lng: 112.558000, lat: 37.427500, desc: '三多堂是太谷曹氏家族的宅院，以"多福、多寿、多子"命名。', images: [], previewText: ['三多堂，太谷曹氏家族的传世之作，取"多福、多寿、多子"之意。'], fullText: ['三多堂，太谷曹氏家族的传世之作，取"多福、多寿、多子"之意。','曹氏是太谷四大晋商家族之一，鼎盛时期票号遍布全国，资产逾千万两白银。','宅院占地面积近万平方米，分东中西三路，共有房屋270余间，砖雕、木雕、石雕工艺精湛，被誉为"晋商民居博物馆"。'], previewAudio: '', fullAudio: '', isFree: false, duration: '5分钟' }
+      ],
+      routes: [
+        { id: 'route_001', name: '晋商财富路线', desc: '追寻晋商足迹，感受百年商业智慧', coverImage: '', estimatedTime: '120', pointIds: ['point_001','point_002','point_003'] }
+      ],
+      config: { fullPrice: { single: '19.9', team: '59.9' } },
+      banners: [
+        { id: 'banner_001', title: '太谷古城文化节', coverImage: '', desc: ['2026年夏季太谷古城文化节正式开幕，精彩活动等你来！','活动期间每日有晋商文化表演、非遗手工体验、古城夜市等丰富项目。'], links: [{ text: '关注我们的抖音账号', url: 'https://douyin.com' },{ text: '微信公众号：金谷之旅', url: 'https://mp.weixin.qq.com' }], lng: 112.559172, lat: 37.426674, isOnline: true, order: 1 }
+      ]
+    };
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (!data.banners) data.banners = [];
+          return data;
+        }
+      } catch(e) {}
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_DATA));
+      return DEMO_DATA;
+    }
+    function saveData(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        uploadDataToCOS(data);
+        showSaveToast();
+      } catch(e) {
+        if (e.name === 'QuotaExceededError' || e.code === 22) {
+          alert('存储空间不足，请在配置页导出数据备份后清空重试');
+        } else { alert('保存失败：' + e.message); }
+      }
+    }
+    function uploadDataToCOS(data) {
+      if (typeof COS === 'undefined') return;
+      const cos = new COS({
+        SecretId: COS_CONFIG.SecretId,
+        SecretKey: COS_CONFIG.SecretKey,
+      });
+      const content = JSON.stringify(data);
+      const blob = new Blob([content], { type: 'application/json' });
+      cos.putObject({
+        Bucket: COS_CONFIG.Bucket,
+        Region: COS_CONFIG.Region,
+        Key: 'data.json',
+        Body: blob,
+        ContentType: 'application/json',
+      }, function(err) {
+        if (err) {
+          console.error('数据同步到云端失败:', err);
+        } else {
+          console.log('数据已同步到云端');
+        }
+      });
+    }
+    function genId(prefix) { return prefix + '_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6); }
+
+    function showSaveToast() {
+      const el = document.getElementById('save-toast');
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2000);
+    }
+    let confirmCallback = null;
+    function showConfirm(title, msg, cb) {
+      confirmCallback = cb;
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      document.getElementById('modal-confirm').classList.add('active');
+    }
+    function hideConfirm() {
+      document.getElementById('modal-confirm').classList.remove('active');
+      confirmCallback = null;
+    }
+    document.getElementById('confirm-btn').addEventListener('click', () => {
+      if (confirmCallback) { confirmCallback(); confirmCallback = null; }
+      hideConfirm();
+    });
+
+    function readImageAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+    function getAudioDuration(base64) {
+      return new Promise(resolve => {
+        if (!base64) { resolve(0); return; }
+        const audio = new Audio(base64);
+        audio.addEventListener('loadedmetadata', () => resolve(audio.duration));
+        audio.addEventListener('error', () => resolve(0));
+      });
+    }
+    function formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    let appData = loadData();
+    let currentSection = 'spots';
+    let editingId = null;
+    let currentSpotFilter = null;
+
+    function getSpot(id) { return appData.spots.find(s => s.id === id); }
+    function getPoint(id) { return appData.points.find(p => p.id === id); }
+    function getRoute(id) { return appData.routes.find(r => r.id === id); }
+    function getSpotPoints(spotId) {
+      return appData.points.filter(p => p.spotId === spotId).sort((a,b) => a.order - b.order);
+    }
+
+    function switchSection(section) {
+      currentSection = section;
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.getElementById('section-' + section).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.querySelector('.nav-item[data-section="' + section + '"]').classList.add('active');
+      if (section === 'spots') renderSpotList();
+      if (section === 'points') {
+        if (!currentSpotFilter || !getSpot(currentSpotFilter)) currentSpotFilter = (appData.spots[0] || {}).id;
+        renderPointList(currentSpotFilter);
+      }
+      if (section === 'routes') renderRouteList();
+      if (section === 'banners') renderBannerList();
+      if (section === 'config') renderConfig();
+    }
+
+    // ==================== 景区 ====================
+    function renderSpotList() {
+      editingId = null;
+      const container = document.getElementById('section-spots');
+      let html = `
+        <div class="page-header">
+          <div class="page-title">景区管理</div>
+          <button class="btn btn-primary" onclick="showSpotForm()">+ 新增景区</button>
+        </div>
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>封面</th><th>名称</th><th>状态</th><th>讲解点</th><th>价格</th><th>排序</th><th>操作</th></tr></thead>
+            <tbody>`;
+      if (!appData.spots.length) {
+        html += `<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">🏯</div><div>暂无景区，点击右上角新增</div></div></td></tr>`;
+      } else {
+        appData.spots.sort((a,b) => a.order - b.order).forEach(spot => {
+          const pointCount = appData.points.filter(p => p.spotId === spot.id).length;
+          const statusTag = spot.isOnline ? '<span class="tag tag-success">上线中</span>' : '<span class="tag tag-default">已下线</span>';
+          const cover = spot.coverImage ? `<img src="${spot.coverImage}" class="thumb">` : `<div class="thumb">无图</div>`;
+          html += `<tr>
+            <td>${cover}</td>
+            <td>${escHtml(spot.name)}</td>
+            <td>${statusTag}</td>
+            <td>${pointCount}</td>
+            <td>单人 ¥${spot.price.single} / 团队 ¥${spot.price.team}</td>
+            <td>${spot.order}</td>
+            <td>
+              <button class="btn btn-sm btn-default" onclick="showSpotForm('${spot.id}')">编辑</button>
+              <button class="btn btn-sm btn-default" onclick="toggleSpotOnline('${spot.id}')">${spot.isOnline?'下线':'上线'}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteSpot('${spot.id}')">删除</button>
+            </td>
+          </tr>`;
+        });
+      }
+      html += `</tbody></table></div>`;
+      container.innerHTML = html;
+    }
+
+    function showSpotForm(id) {
+      spotCoverBase64 = '';
+      spotPickerMap = null;
+      spotPickerMarker = null;
+      editingId = id || null;
+      const spot = id ? getSpot(id) : null;
+      const container = document.getElementById('section-spots');
+      const maxOrder = appData.spots.reduce((m, s) => Math.max(m, s.order), 0);
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">${id ? '编辑景区' : '新增景区'}</div>
+          <div>
+            <button class="btn btn-default" onclick="renderSpotList()">取消</button>
+            <button class="btn btn-primary" onclick="saveSpot()">保存</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="spot-form-error" class="form-error" style="display:none;margin-bottom:12px;"></div>
+          <div class="form-row">
+            <div class="form-group" style="flex:2">
+              <label class="form-label">景区名称<span class="required">*</span></label>
+              <input type="text" id="spot-name" class="form-input" value="${spot ? escHtml(spot.name) : ''}">
+            </div>
+            <div class="form-group" style="flex:1">
+              <label class="form-label">排序序号</label>
+              <input type="number" id="spot-order" class="form-input" value="${spot ? spot.order : maxOrder + 1}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">简介<span class="required">*</span></label>
+            <textarea id="spot-desc" class="form-textarea">${spot ? escHtml(spot.desc) : ''}</textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">单人价格<span class="required">*</span></label>
+              <input type="text" id="spot-price-single" class="form-input" value="${spot ? spot.price.single : ''}" placeholder="9.9">
+            </div>
+            <div class="form-group">
+              <label class="form-label">团队价格<span class="required">*</span></label>
+              <input type="text" id="spot-price-team" class="form-input" value="${spot ? spot.price.team : ''}" placeholder="29.9">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">封面图</label>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div id="spot-cover-preview">${(spot && spot.coverImage) ? `<img src="${spot.coverImage}" style="width:120px;height:80px;object-fit:cover;border-radius:4px;">` : '<div class="thumb" style="width:120px;height:80px;font-size:14px;">无封面</div>'}</div>
+              <div>
+                <input type="file" id="spot-cover-input" accept="image/*" style="display:none" onchange="onSpotCoverChange(this)">
+                <button class="btn btn-default" onclick="document.getElementById('spot-cover-input').click()">上传封面</button>
+                ${(spot && spot.coverImage) ? `<button class="btn btn-sm btn-danger" onclick="clearSpotCover()" style="margin-left:8px;">删除</button>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">景区中心经度</label>
+              <input type="number" step="0.000001" id="spot-lng" class="form-input"
+                     value="${spot && spot.lng ? spot.lng : ''}"
+                     oninput="updateSpotPickerMarker()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">景区中心纬度</label>
+              <input type="number" step="0.000001" id="spot-lat" class="form-input"
+                     value="${spot && spot.lat ? spot.lat : ''}"
+                     oninput="updateSpotPickerMarker()">
+            </div>
+          </div>
+          <button class="btn btn-default" type="button" onclick="toggleSpotMapPicker()" style="margin-bottom:12px;">
+            📍 在地图上选点
+          </button>
+          <div id="spot-map-picker"></div>
+          <div class="form-group">
+            <label class="form-label">是否上线</label>
+            <div class="toggle ${spot && !spot.isOnline ? '' : 'active'}" id="spot-online-toggle" onclick="this.classList.toggle('active')"></div>
+          </div>
+        </div>`;
+    }
+
+    let spotCoverBase64 = '';
+    async function onSpotCoverChange(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadImageToCOS(file, 'spots');
+      if (url) {
+        spotCoverBase64 = url;
+        document.getElementById('spot-cover-preview').innerHTML = `<img src="${url}" style="width:120px;height:80px;object-fit:cover;border-radius:4px;">`;
+      }
+      input.value = '';
+    }
+    function clearSpotCover() {
+      spotCoverBase64 = '';
+      document.getElementById('spot-cover-preview').innerHTML = '<div class="thumb" style="width:120px;height:80px;font-size:14px;">无封面</div>';
+    }
+
+    function saveSpot() {
+      const name = document.getElementById('spot-name').value.trim();
+      const desc = document.getElementById('spot-desc').value.trim();
+      const single = document.getElementById('spot-price-single').value.trim();
+      const team = document.getElementById('spot-price-team').value.trim();
+      const order = parseInt(document.getElementById('spot-order').value) || 1;
+      const isOnline = document.getElementById('spot-online-toggle').classList.contains('active');
+      const errorEl = document.getElementById('spot-form-error');
+      if (!name || !desc || !single || !team) {
+        errorEl.textContent = '请填写完整必填信息';
+        errorEl.style.display = 'block';
+        document.querySelectorAll('#section-spots .form-input, #section-spots .form-textarea').forEach(el => { if (!el.value.trim()) el.classList.add('error'); });
+        return;
+      }
+      errorEl.style.display = 'none';
+      document.querySelectorAll('#section-spots .form-input.error, #section-spots .form-textarea.error').forEach(el => el.classList.remove('error'));
+
+      const cover = spotCoverBase64 || (editingId && getSpot(editingId) ? getSpot(editingId).coverImage : '');
+      const lng = parseFloat(document.getElementById('spot-lng').value) || 0;
+      const lat = parseFloat(document.getElementById('spot-lat').value) || 0;
+      const spot = { id: editingId || genId('spot'), name, desc, coverImage: cover, isOnline, order, price: { single, team }, lng, lat };
+      if (editingId) {
+        const idx = appData.spots.findIndex(s => s.id === editingId);
+        appData.spots[idx] = spot;
+      } else {
+        appData.spots.push(spot);
+      }
+      spotCoverBase64 = '';
+      saveData(appData);
+      renderSpotList();
+    }
+
+    let spotPickerMap = null;
+    let spotPickerMarker = null;
+
+    function toggleSpotMapPicker() {
+      const el = document.getElementById('spot-map-picker');
+      if (!el) return;
+      if (el.classList.contains('show')) { el.classList.remove('show'); return; }
+      el.classList.add('show');
+      if (!spotPickerMap) {
+        const lng = parseFloat(document.getElementById('spot-lng').value) || 112.559172;
+        const lat = parseFloat(document.getElementById('spot-lat').value) || 37.426674;
+        spotPickerMap = new AMap.Map('spot-map-picker', { zoom: 15, center: [lng, lat], logoPosition: 'LB' });
+        spotPickerMap.on('click', (e) => {
+          setSpotPickerCoords(e.lnglat.lng, e.lnglat.lat);
+        });
+      } else { spotPickerMap.resize(); }
+      const lng = parseFloat(document.getElementById('spot-lng').value);
+      const lat = parseFloat(document.getElementById('spot-lat').value);
+      if (lng && lat) { placeSpotPickerMarker(lng, lat); spotPickerMap.setCenter([lng, lat]); }
+    }
+
+    function placeSpotPickerMarker(lng, lat) {
+      if (spotPickerMarker) spotPickerMap.remove(spotPickerMarker);
+      spotPickerMarker = new AMap.Marker({ position: [lng, lat], draggable: true });
+      spotPickerMarker.on('dragend', () => {
+        const pos = spotPickerMarker.getPosition();
+        setSpotPickerCoords(pos.lng, pos.lat);
+      });
+      spotPickerMarker.setMap(spotPickerMap);
+    }
+
+    function setSpotPickerCoords(lng, lat) {
+      document.getElementById('spot-lng').value = parseFloat(lng.toFixed(6));
+      document.getElementById('spot-lat').value = parseFloat(lat.toFixed(6));
+      placeSpotPickerMarker(lng, lat);
+    }
+
+    function updateSpotPickerMarker() {
+      if (!spotPickerMap) return;
+      const lng = parseFloat(document.getElementById('spot-lng').value);
+      const lat = parseFloat(document.getElementById('spot-lat').value);
+      if (lng && lat && lng >= 73 && lng <= 135 && lat >= 3 && lat <= 53) {
+        placeSpotPickerMarker(lng, lat);
+        spotPickerMap.setCenter([lng, lat]);
+      }
+    }
+
+    function deleteSpot(id) {
+      const spot = getSpot(id);
+      showConfirm('删除确认', `删除景区将同时删除其下所有讲解点，确认删除「${spot.name}」吗？`, () => {
+        const pids = appData.points.filter(p => p.spotId === id).map(p => p.id);
+        appData.points = appData.points.filter(p => p.spotId !== id);
+        appData.routes.forEach(r => { r.pointIds = r.pointIds.filter(pid => !pids.includes(pid)); });
+        appData.spots = appData.spots.filter(s => s.id !== id);
+        saveData(appData);
+        renderSpotList();
+      });
+    }
+    function toggleSpotOnline(id) {
+      const spot = getSpot(id);
+      spot.isOnline = !spot.isOnline;
+      saveData(appData);
+      renderSpotList();
+    }
+
+    // ==================== 讲解点 ====================
+    let formImages = [];
+    let formFullTexts = [];
+    let formFullAudio = '';
+
+    function renderPointList(spotId) {
+      editingId = null;
+      currentSpotFilter = spotId;
+      const container = document.getElementById('section-points');
+
+      // 无景区时显示引导提示
+      if (!appData.spots.length) {
+        container.innerHTML = `
+          <div class="page-header">
+            <div class="page-title">讲解点管理</div>
+          </div>
+          <div class="card">
+            <div class="empty-state">
+              <div class="empty-state-icon">🏯</div>
+              <div>请先在「景区管理」中添加至少一个景区</div>
+              <button class="btn btn-primary" style="margin-top:16px;" onclick="switchSection('spots')">去添加景区</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const spots = appData.spots.sort((a,b) => a.order - b.order);
+      const currentSpot = getSpot(spotId);
+      const points = currentSpot ? getSpotPoints(spotId) : [];
+
+      let html = `
+        <div class="page-header">
+          <div class="page-title">讲解点管理</div>
+          <button class="btn btn-primary" onclick="showPointForm()">+ 新增讲解点</button>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <label class="form-label">所属景区</label>
+          <select class="form-select" onchange="renderPointList(this.value)" style="max-width:300px;">
+            ${spots.map(s => `<option value="${s.id}" ${s.id===spotId?'selected':''}>${escHtml(s.name)}</option>`).join('')}
+          </select>
+        </div>`;
+      if (!points.length) {
+        html += `<div class="card"><div class="empty-state"><div class="empty-state-icon">📍</div><div>暂无讲解点</div></div></div>`;
+      } else {
+        html += `<div class="card"><table class="data-table">
+          <thead><tr><th>序号</th><th>名称</th><th>时长</th><th>音频</th><th>操作</th></tr></thead><tbody>`;
+        points.forEach((p, i) => {
+          const fullAudio = p.fullAudio ? '<span style="color:var(--success)">●</span>' : '<span style="color:#ccc">●</span>';
+          html += `<tr>
+            <td><span class="tag" style="background:var(--primary);color:#fff;">${p.order}</span></td>
+            <td>${escHtml(p.name)}</td>
+            <td>${escHtml(p.duration)}</td>
+            <td>${fullAudio}</td>
+            <td>
+              <button class="btn btn-sm btn-default" onclick="showPointForm('${p.id}')">编辑</button>
+              <span class="free-tag ${p.isFree ? 'free' : 'paid'}" onclick="togglePointFree('${p.id}')" title="点击切换">${p.isFree ? '免费' : '付费'}</span>
+              <button class="btn btn-sm btn-default" onclick="movePoint('${p.id}', -1)">↑</button>
+              <button class="btn btn-sm btn-default" onclick="movePoint('${p.id}', 1)">↓</button>
+              <button class="btn btn-sm btn-danger" onclick="deletePoint('${p.id}')">删除</button>
+            </td>
+          </tr>`;
+        });
+        html += `</tbody></table></div>`;
+      }
+      container.innerHTML = html;
+    }
+
+    function showPointForm(id) {
+      // 重置地图选点状态
+      pickerMap = null;
+      pickerMarker = null;
+      editingId = id || null;
+      const point = id ? getPoint(id) : null;
+      const spots = appData.spots;
+      formImages = point ? [...point.images] : [];
+      formFullTexts = point ? [...point.fullText] : [];
+      formFullAudio = point ? point.fullAudio : '';
+      const maxOrder = currentSpotFilter ? getSpotPoints(currentSpotFilter).reduce((m, p) => Math.max(m, p.order), 0) : 0;
+
+      const container = document.getElementById('section-points');
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">${id ? '编辑讲解点' : '新增讲解点'}</div>
+          <div>
+            <button class="btn btn-default" onclick="renderPointList('${currentSpotFilter}')">取消</button>
+            <button class="btn btn-primary" onclick="savePoint()">保存讲解点</button>
+          </div>
+        </div>
+        <div id="point-form-error" class="form-error" style="display:none;margin-bottom:12px;"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">基本信息</div>
+          <div class="form-row">
+            <div class="form-group" style="flex:2">
+              <label class="form-label">讲解点名称<span class="required">*</span></label>
+              <input type="text" id="point-name" class="form-input" value="${point ? escHtml(point.name) : ''}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">所属景区<span class="required">*</span></label>
+              <select id="point-spot" class="form-select">
+                ${spots.map(s => `<option value="${s.id}" ${(point&&point.spotId===s.id)||(!point&&currentSpotFilter===s.id)?'selected':''}>${escHtml(s.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">排序序号</label>
+              <input type="number" id="point-order" class="form-input" value="${point ? point.order : maxOrder + 1}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">时长描述</label>
+              <input type="text" id="point-duration" class="form-input" value="${point ? escHtml(point.duration) : ''}" placeholder="3分钟">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">简介</label>
+            <textarea id="point-desc" class="form-textarea">${point ? escHtml(point.desc) : ''}</textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">经度</label>
+              <input type="number" step="0.000001" id="point-lng" class="form-input"
+                     value="${point ? point.lng : ''}"
+                     oninput="updatePickerMarker()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">纬度</label>
+              <input type="number" step="0.000001" id="point-lat" class="form-input"
+                     value="${point ? point.lat : ''}"
+                     oninput="updatePickerMarker()">
+            </div>
+          </div>
+          <button class="btn btn-default" type="button"
+                  onclick="toggleMapPicker()"
+                  style="margin-bottom:12px;">
+            📍 在地图上选点
+          </button>
+          <div id="point-map-picker"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">图片（最多9张）</div>
+          <div class="image-grid" id="point-images-grid">
+            ${formImages.map((img, i) => `
+              <div class="image-grid-item">
+                <img src="${img}">
+                <button class="del-btn" onclick="removeFormImage(${i})">×</button>
+              </div>
+            `).join('')}
+            ${formImages.length < 9 ? `<div class="image-upload-btn" onclick="document.getElementById('point-images-input').click()">+</div>` : ''}
+          </div>
+          <input type="file" id="point-images-input" accept="image/*" multiple style="display:none" onchange="onPointImagesChange(this)">
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">讲解文字</div>
+          <div id="full-texts-list">${renderParagraphList()}</div>
+          <button class="btn btn-default" onclick="addParagraph()">+ 添加段落</button>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">音频</div>
+          <div>
+            <label class="form-label">完整音频</label>
+            <div id="full-audio-area">
+              ${formFullAudio ? `<div class="audio-item"><div class="audio-info"><div class="audio-name">已上传</div></div><audio controls src="${formFullAudio}" style="height:32px;width:200px;"></audio><button class="btn btn-sm btn-danger" onclick="clearFullAudio()">删除</button></div>` : '<div style="color:var(--text-secondary);font-size:13px;">暂无音频</div>'}
+            </div>
+            <input type="file" id="full-audio-input" accept="audio/*" style="display:none" onchange="onAudioChange(this)">
+            <button class="btn btn-default" style="margin-top:8px;" onclick="document.getElementById('full-audio-input').click()">上传完整音频</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderParagraphList() {
+      return formFullTexts.map((t, i) => `
+        <div class="paragraph-item">
+          <textarea class="form-textarea" onchange="updateParagraph(${i}, this.value)">${escHtml(t)}</textarea>
+          <button class="btn btn-sm btn-danger" onclick="removeParagraph(${i})">删除</button>
+        </div>
+      `).join('');
+    }
+    function addParagraph() {
+      formFullTexts.push('');
+      const container = document.getElementById('full-texts-list');
+      container.innerHTML = renderParagraphList();
+    }
+    function removeParagraph(i) {
+      formFullTexts.splice(i, 1);
+      const container = document.getElementById('full-texts-list');
+      container.innerHTML = renderParagraphList();
+    }
+    function updateParagraph(i, val) {
+      formFullTexts[i] = val;
+    }
+
+    async function onPointImagesChange(input) {
+      const files = Array.from(input.files);
+      if (formImages.length + files.length > 9) { alert('最多上传 9 张图片'); return; }
+      for (const file of files) {
+        const url = await uploadImageToCOS(file, 'points/images');
+        if (url) formImages.push(url);
+      }
+      renderPointImagePreview();
+      input.value = '';
+    }
+    function removeFormImage(i) {
+      formImages.splice(i, 1);
+      const grid = document.getElementById('point-images-grid');
+      grid.innerHTML = formImages.map((img, idx) => `
+        <div class="image-grid-item"><img src="${img}"><button class="del-btn" onclick="removeFormImage(${idx})">×</button></div>
+      `).join('') + (formImages.length < 9 ? `<div class="image-upload-btn" onclick="document.getElementById('point-images-input').click()">+</div>` : '');
+    }
+
+    function clearFullAudio() {
+      formFullAudio = '';
+      document.getElementById('full-audio-area').innerHTML = '<div style="color:var(--text-secondary);font-size:13px;">暂无音频</div>';
+    }
+
+    async function onAudioChange(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadAudioToCOS(file, 'points/audio');
+      if (!url) return;
+      formFullAudio = url;
+      document.getElementById('full-audio-area').innerHTML =
+        `<div class="audio-item"><audio controls src="${url}" style="height:32px;width:200px;"></audio><button class="btn btn-sm btn-danger" onclick="clearFullAudio()">删除</button></div>`;
+      input.value = '';
+    }
+
+    let pickerMap = null;
+    let pickerMarker = null;
+
+    function toggleMapPicker() {
+      const el = document.getElementById('point-map-picker');
+      if (!el) return;
+
+      if (el.classList.contains('show')) {
+        el.classList.remove('show');
+        return;
+      }
+
+      el.classList.add('show');
+
+      // 初始化地图（只初始化一次）
+      if (!pickerMap) {
+        const lng = parseFloat(document.getElementById('point-lng').value) || 112.559172;
+        const lat = parseFloat(document.getElementById('point-lat').value) || 37.426674;
+
+        pickerMap = new AMap.Map('point-map-picker', {
+          zoom: 17,
+          center: [lng, lat],
+          logoPosition: 'LB',
+        });
+
+        // 点击地图设置坐标
+        pickerMap.on('click', (e) => {
+          const { lng, lat } = e.lnglat;
+          setPickerCoords(lng, lat);
+        });
+      } else {
+        pickerMap.resize();
+      }
+
+      // 如果已有坐标，显示 marker
+      const lng = parseFloat(document.getElementById('point-lng').value);
+      const lat = parseFloat(document.getElementById('point-lat').value);
+      if (lng && lat) {
+        placePickerMarker(lng, lat);
+        pickerMap.setCenter([lng, lat]);
+      }
+    }
+
+    function placePickerMarker(lng, lat) {
+      if (pickerMarker) pickerMap.remove(pickerMarker);
+      pickerMarker = new AMap.Marker({
+        position: [lng, lat],
+        draggable: true,
+        title: '拖动调整位置',
+      });
+      pickerMarker.on('dragend', (e) => {
+        const pos = pickerMarker.getPosition();
+        setPickerCoords(pos.lng, pos.lat);
+      });
+      pickerMarker.setMap(pickerMap);
+    }
+
+    function setPickerCoords(lng, lat) {
+      // 保留6位小数
+      const lngVal = parseFloat(lng.toFixed(6));
+      const latVal = parseFloat(lat.toFixed(6));
+      document.getElementById('point-lng').value = lngVal;
+      document.getElementById('point-lat').value = latVal;
+      placePickerMarker(lngVal, latVal);
+    }
+
+    function updatePickerMarker() {
+      if (!pickerMap) return;
+      const lng = parseFloat(document.getElementById('point-lng').value);
+      const lat = parseFloat(document.getElementById('point-lat').value);
+      if (lng && lat && lng >= 73 && lng <= 135 && lat >= 3 && lat <= 53) {
+        placePickerMarker(lng, lat);
+        pickerMap.setCenter([lng, lat]);
+      }
+    }
+
+    function savePoint() {
+      // 主动收集所有段落的最新值，防止 onchange 失焦未触发
+      document.querySelectorAll('#full-texts-list textarea').forEach((el, i) => { formFullTexts[i] = el.value; });
+
+      const name = document.getElementById('point-name').value.trim();
+      const spotId = document.getElementById('point-spot').value;
+      const order = parseInt(document.getElementById('point-order').value) || 1;
+      const duration = document.getElementById('point-duration').value.trim();
+      const desc = document.getElementById('point-desc').value.trim();
+      const lng = parseFloat(document.getElementById('point-lng').value);
+      const lat = parseFloat(document.getElementById('point-lat').value);
+      const isFree = editingId ? ((appData.points.find(p => p.id === editingId) || {}).isFree || false) : false;
+      const errorEl = document.getElementById('point-form-error');
+      if (!name || !spotId) {
+        errorEl.textContent = '请填写完整必填信息';
+        errorEl.style.display = 'block';
+        return;
+      }
+      if ((lng && (lng < 73 || lng > 135)) || (lat && (lat < 3 || lat > 53))) {
+        errorEl.textContent = '经纬度超出中国范围（经度 73-135，纬度 3-53）';
+        errorEl.style.display = 'block';
+        return;
+      }
+      errorEl.style.display = 'none';
+      const point = {
+        id: editingId || genId('point'), spotId, name, order, lng: lng || 0, lat: lat || 0,
+        desc, duration: duration || '3分钟', images: [...formImages],
+        previewText: [], fullText: formFullTexts.filter(t => t.trim()),
+        previewAudio: '', fullAudio: formFullAudio, isFree
+      };
+      if (editingId) {
+        const idx = appData.points.findIndex(p => p.id === editingId);
+        appData.points[idx] = point;
+      } else {
+        appData.points.push(point);
+      }
+      saveData(appData);
+      currentSpotFilter = spotId;
+      renderPointList(spotId);
+    }
+
+    function togglePointFree(id) {
+      const point = appData.points.find(p => p.id === id);
+      if (!point) return;
+      point.isFree = !point.isFree;
+      saveData(appData);
+      showSaveToast();
+      renderPointList(currentSpotFilter);
+    }
+
+
+    function deletePoint(id) {
+      const point = getPoint(id);
+      showConfirm('删除确认', `确认删除讲解点「${point.name}」吗？`, () => {
+        appData.points = appData.points.filter(p => p.id !== id);
+        appData.routes.forEach(r => { r.pointIds = r.pointIds.filter(pid => pid !== id); });
+        saveData(appData);
+        renderPointList(currentSpotFilter);
+      });
+    }
+    function movePoint(id, dir) {
+      const points = getSpotPoints(currentSpotFilter);
+      const idx = points.findIndex(p => p.id === id);
+      if (idx < 0) return;
+      const target = idx + dir;
+      if (target < 0 || target >= points.length) return;
+      const temp = points[idx].order;
+      points[idx].order = points[target].order;
+      points[target].order = temp;
+      saveData(appData);
+      renderPointList(currentSpotFilter);
+    }
+
+    // ==================== 路线 ====================
+    let routeSelectedPoints = [];
+    let dragIndex = null;
+
+    function renderRouteList() {
+      editingId = null;
+      const container = document.getElementById('section-routes');
+      let html = `
+        <div class="page-header">
+          <div class="page-title">路线管理</div>
+          <button class="btn btn-primary" onclick="showRouteForm()">+ 新增路线</button>
+        </div>`;
+      if (!appData.routes.length) {
+        html += `<div class="card"><div class="empty-state"><div class="empty-state-icon">🛤️</div><div>暂无路线</div></div></div>`;
+      } else {
+        html += `<div class="card"><table class="data-table">
+          <thead><tr><th>封面</th><th>名称</th><th>描述</th><th>预计时长</th><th>讲解点</th><th>操作</th></tr></thead><tbody>`;
+        appData.routes.forEach(route => {
+          const points = route.pointIds.map(id => getPoint(id)).filter(Boolean);
+          const cover = route.coverImage ? `<img src="${route.coverImage}" class="thumb">` : `<div class="thumb">无图</div>`;
+          html += `<tr>
+            <td>${cover}</td>
+            <td>${escHtml(route.name)}</td>
+            <td>${escHtml(route.desc)}</td>
+            <td>${route.estimatedTime} 分钟</td>
+            <td>${points.length}</td>
+            <td>
+              <button class="btn btn-sm btn-default" onclick="showRouteForm('${route.id}')">编辑</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteRoute('${route.id}')">删除</button>
+            </td>
+          </tr>`;
+        });
+        html += `</tbody></table></div>`;
+      }
+      container.innerHTML = html;
+    }
+
+    function showRouteForm(id) {
+      routeCoverBase64 = '';
+      editingId = id || null;
+      const route = id ? getRoute(id) : null;
+      routeSelectedPoints = route ? [...route.pointIds] : [];
+      const container = document.getElementById('section-routes');
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">${id ? '编辑路线' : '新增路线'}</div>
+          <div>
+            <button class="btn btn-default" onclick="renderRouteList()">取消</button>
+            <button class="btn btn-primary" onclick="saveRoute()">保存路线</button>
+          </div>
+        </div>
+        <div id="route-form-error" class="form-error" style="display:none;margin-bottom:12px;"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="form-group">
+            <label class="form-label">路线名称<span class="required">*</span></label>
+            <input type="text" id="route-name" class="form-input" value="${route ? escHtml(route.name) : ''}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">描述</label>
+            <textarea id="route-desc" class="form-textarea">${route ? escHtml(route.desc) : ''}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">预计时长（分钟）</label>
+            <input type="text" id="route-time" class="form-input" value="${route ? route.estimatedTime : ''}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">封面图</label>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div id="route-cover-preview">${(route && route.coverImage) ? `<img src="${route.coverImage}" style="width:120px;height:80px;object-fit:cover;border-radius:4px;">` : '<div class="thumb" style="width:120px;height:80px;font-size:14px;">无封面</div>'}</div>
+              <div>
+                <input type="file" id="route-cover-input" accept="image/*" style="display:none" onchange="onRouteCoverChange(this)">
+                <button class="btn btn-default" onclick="document.getElementById('route-cover-input').click()">上传封面</button>
+                ${(route && route.coverImage) ? `<button class="btn btn-sm btn-danger" onclick="clearRouteCover()" style="margin-left:8px;">删除</button>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">讲解点选择与排序</div>
+          <div class="route-picker">
+            <div class="route-picker-col">
+              <div class="route-picker-header">可选讲解点</div>
+              <div id="picker-available">${renderPickerAvailable()}</div>
+            </div>
+            <div class="route-picker-col">
+              <div class="route-picker-header">已选讲解点（拖拽排序）</div>
+              <div id="picker-selected">${renderPickerSelected()}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    let routeCoverBase64 = '';
+    async function onRouteCoverChange(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadImageToCOS(file, 'routes');
+      if (url) {
+        routeCoverBase64 = url;
+        document.getElementById('route-cover-preview').innerHTML = `<img src="${url}" style="width:120px;height:80px;object-fit:cover;border-radius:4px;">`;
+      }
+      input.value = '';
+    }
+    function clearRouteCover() {
+      routeCoverBase64 = '';
+      document.getElementById('route-cover-preview').innerHTML = '<div class="thumb" style="width:120px;height:80px;font-size:14px;">无封面</div>';
+    }
+
+    function renderPickerAvailable() {
+      const used = new Set(routeSelectedPoints);
+      const available = appData.points.filter(p => !used.has(p.id));
+      if (!available.length) return '<div style="padding:16px;color:var(--text-secondary);font-size:13px;">所有讲解点已选完</div>';
+      return available.map(p => {
+        const spot = getSpot(p.spotId);
+        return `<div class="route-picker-item" onclick="addRoutePoint('${p.id}')">${escHtml(p.name)}<div class="item-meta">${spot ? escHtml(spot.name) : ''} · ${escHtml(p.duration)}</div></div>`;
+      }).join('');
+    }
+    function renderPickerSelected() {
+      if (!routeSelectedPoints.length) return '<div style="padding:16px;color:var(--text-secondary);font-size:13px;">从左侧点击添加讲解点</div>';
+      return routeSelectedPoints.map((pid, i) => {
+        const p = getPoint(pid);
+        if (!p) return '';
+        const spot = getSpot(p.spotId);
+        return `<div class="route-picker-item" draggable="true" ondragstart="onRouteDragStart(${i})" ondragover="event.preventDefault()" ondrop="onRouteDrop(${i})">
+          <span class="del-btn" onclick="event.stopPropagation();removeRoutePoint(${i})">删除</span>
+          <span style="color:var(--primary);font-weight:600;">${i+1}.</span> ${escHtml(p.name)}
+          <div class="item-meta">${spot ? escHtml(spot.name) : ''} · ${escHtml(p.duration)}</div>
+        </div>`;
+      }).join('');
+    }
+    function addRoutePoint(id) {
+      routeSelectedPoints.push(id);
+      document.getElementById('picker-available').innerHTML = renderPickerAvailable();
+      document.getElementById('picker-selected').innerHTML = renderPickerSelected();
+    }
+    function removeRoutePoint(i) {
+      routeSelectedPoints.splice(i, 1);
+      document.getElementById('picker-available').innerHTML = renderPickerAvailable();
+      document.getElementById('picker-selected').innerHTML = renderPickerSelected();
+    }
+    function onRouteDragStart(i) { dragIndex = i; }
+    function onRouteDrop(targetIdx) {
+      if (dragIndex === null) return;
+      const item = routeSelectedPoints.splice(dragIndex, 1)[0];
+      routeSelectedPoints.splice(targetIdx, 0, item);
+      dragIndex = null;
+      document.getElementById('picker-available').innerHTML = renderPickerAvailable();
+      document.getElementById('picker-selected').innerHTML = renderPickerSelected();
+    }
+
+    function saveRoute() {
+      const name = document.getElementById('route-name').value.trim();
+      const desc = document.getElementById('route-desc').value.trim();
+      const time = document.getElementById('route-time').value.trim();
+      const errorEl = document.getElementById('route-form-error');
+      if (!name) {
+        errorEl.textContent = '请填写完整必填信息';
+        errorEl.style.display = 'block';
+        return;
+      }
+      errorEl.style.display = 'none';
+      const cover = routeCoverBase64 || (editingId && getRoute(editingId) ? getRoute(editingId).coverImage : '');
+      const route = { id: editingId || genId('route'), name, desc, coverImage: cover, estimatedTime: time || '120', pointIds: [...routeSelectedPoints] };
+      if (editingId) {
+        const idx = appData.routes.findIndex(r => r.id === editingId);
+        appData.routes[idx] = route;
+      } else {
+        appData.routes.push(route);
+      }
+      routeCoverBase64 = '';
+      saveData(appData);
+      renderRouteList();
+    }
+    function deleteRoute(id) {
+      const route = getRoute(id);
+      showConfirm('删除确认', `确认删除路线「${route.name}」吗？`, () => {
+        appData.routes = appData.routes.filter(r => r.id !== id);
+        saveData(appData);
+        renderRouteList();
+      });
+    }
+
+    // ==================== 配置 ====================
+    function renderConfig() {
+      editingId = null;
+      appData.config = appData.config || {};
+      appData.config.fullPrice = appData.config.fullPrice || { single: '19.9', team: '59.9' };
+      const container = document.getElementById('section-config');
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">全局配置</div>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">全城通票价格</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">单人通票价格</label>
+              <input type="text" id="config-single" class="form-input" value="${appData.config.fullPrice.single}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">团队通票价格</label>
+              <input type="text" id="config-team" class="form-input" value="${appData.config.fullPrice.team}">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+        </div>
+        <div class="card">
+          <div style="font-size:16px;font-weight:600;margin-bottom:16px;">数据管理</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <button class="btn btn-default" onclick="exportData()">导出数据</button>
+            <button class="btn btn-default" onclick="document.getElementById('import-file').click()">导入数据</button>
+            <input type="file" id="import-file" accept="application/json" style="display:none" onchange="onImportFile(this)">
+            <button class="btn btn-danger" onclick="clearData()">清空测试数据</button>
+            <button class="btn btn-success" onclick="resetData()">重置为演示数据</button>
+          </div>
+        </div>
+      `;
+    }
+    function saveConfig() {
+      appData.config = appData.config || {};
+      appData.config.fullPrice = appData.config.fullPrice || {};
+      const single = document.getElementById('config-single').value.trim();
+      const team = document.getElementById('config-team').value.trim();
+      appData.config.fullPrice = { single: single || '19.9', team: team || '59.9' };
+      saveData(appData);
+      renderConfig();
+    }
+    function exportData() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'jingu_app_data_' + new Date().toISOString().slice(0,10) + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    function onImportFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      showConfirm('导入确认', '导入数据将覆盖现有数据，是否继续？', () => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const data = JSON.parse(e.target.result);
+            if (!data.spots || !data.points || !data.routes || !data.config) {
+              alert('数据格式不正确'); return;
+            }
+            appData = data;
+            saveData(appData);
+            renderConfig();
+            alert('导入成功');
+          } catch(err) { alert('导入失败：' + err.message); }
+        };
+        reader.readAsText(file);
+      });
+      input.value = '';
+    }
+    function clearData() {
+      showConfirm('清空确认', '确定清空所有数据吗？此操作不可恢复。', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(UNLOCKED_KEY);
+        appData = loadData();
+        renderConfig();
+        alert('已清空');
+      });
+    }
+    function resetData() {
+      showConfirm('重置确认', '确定重置为演示数据吗？现有数据将被覆盖。', () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_DATA));
+        appData = loadData();
+        renderConfig();
+        alert('已重置为演示数据');
+      });
+    }
+
+    // ==================== 海报管理 ====================
+    let bannerCoverBase64 = '';
+    let bannerFormImages = [];
+    let bannerFormDescs = [];
+    let bannerFormLinks = [];
+
+    function renderBannerList() {
+      editingId = null;
+      const container = document.getElementById('section-banners');
+      const banners = (appData.banners || []).sort((a, b) => a.order - b.order);
+
+      let html = `
+        <div class="page-header">
+          <div class="page-title">海报管理</div>
+          <button class="btn btn-primary" onclick="showBannerForm()">+ 新增海报</button>
+        </div>
+        <div class="card">`;
+
+      if (!banners.length) {
+        html += `<div class="empty-state"><div class="empty-state-icon">🖼️</div><div>暂无海报，点击右上角新增</div></div>`;
+      } else {
+        html += `<table class="data-table">
+          <thead><tr><th>封面</th><th>标题</th><th>状态</th><th>链接数</th><th>活动地点</th><th>排序</th><th>操作</th></tr></thead>
+          <tbody>`;
+        banners.forEach(b => {
+          const cover = b.coverImage
+            ? `<img src="${b.coverImage}" class="thumb">`
+            : `<div class="thumb">无图</div>`;
+          const status = b.isOnline
+            ? '<span class="tag tag-success">上线中</span>'
+            : '<span class="tag tag-default">已下线</span>';
+          const hasLocation = (b.lng && b.lat) ? '✅' : '—';
+          html += `<tr>
+            <td>${cover}</td>
+            <td>${escHtml(b.title)}</td>
+            <td>${status}</td>
+            <td>${(b.links || []).length} 条</td>
+            <td>${hasLocation}</td>
+            <td>${b.order}</td>
+            <td>
+              <button class="btn btn-sm btn-default" onclick="showBannerForm('${b.id}')">编辑</button>
+              <button class="btn btn-sm btn-default" onclick="toggleBannerOnline('${b.id}')">${b.isOnline ? '下线' : '上线'}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteBanner('${b.id}')">删除</button>
+            </td>
+          </tr>`;
+        });
+        html += `</tbody></table>`;
+      }
+      html += `</div>`;
+      container.innerHTML = html;
+    }
+
+    function showBannerForm(id) {
+      bannerCoverBase64 = '';
+      bannerPickerMap = null;
+      bannerPickerMarker = null;
+      editingId = id || null;
+      const banner = id ? (appData.banners || []).find(b => b.id === id) : null;
+      bannerFormDescs = banner ? [...banner.desc] : [];
+      bannerFormLinks = banner ? [...banner.links] : [];
+      const maxOrder = (appData.banners || []).reduce((m, b) => Math.max(m, b.order), 0);
+      const container = document.getElementById('section-banners');
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div class="page-title">${id ? '编辑海报' : '新增海报'}</div>
+          <div>
+            <button class="btn btn-default" onclick="renderBannerList()">取消</button>
+            <button class="btn btn-primary" onclick="saveBanner()">保存</button>
+          </div>
+        </div>
+        <div id="banner-form-error" class="form-error" style="display:none;margin-bottom:12px;"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="form-group">
+            <label class="form-label">标题<span class="required">*</span></label>
+            <input type="text" id="banner-title" class="form-input" value="${banner ? escHtml(banner.title) : ''}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">封面图</label>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div id="banner-cover-preview">
+                ${(banner && banner.coverImage)
+                  ? `<img src="${banner.coverImage}" style="width:120px;height:80px;object-fit:cover;border-radius:4px;">`
+                  : '<div class="thumb" style="width:120px;height:80px;font-size:14px;">无封面</div>'}
+              </div>
+              <div>
+                <input type="file" id="banner-cover-input" accept="image/*" style="display:none" onchange="onBannerCoverChange(this)">
+                <button class="btn btn-default" onclick="document.getElementById('banner-cover-input').click()">上传封面</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">正文段落</label>
+            <div id="banner-descs-list">${renderBannerDescList()}</div>
+            <button class="btn btn-default" onclick="addBannerDesc()">+ 添加段落</button>
+          </div>
+          <div class="form-group">
+            <label class="form-label">链接列表</label>
+            <div id="banner-links-list">${renderBannerLinkList()}</div>
+            <button class="btn btn-default" onclick="addBannerLink()">+ 添加链接</button>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">活动地点经度（选填）</label>
+              <input type="number" step="0.000001" id="banner-lng" class="form-input"
+                     value="${banner && banner.lng ? banner.lng : ''}"
+                     oninput="updateBannerPickerMarker()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">活动地点纬度（选填）</label>
+              <input type="number" step="0.000001" id="banner-lat" class="form-input"
+                     value="${banner && banner.lat ? banner.lat : ''}"
+                     oninput="updateBannerPickerMarker()">
+            </div>
+          </div>
+          <button class="btn btn-default" type="button" onclick="toggleBannerMapPicker()" style="margin-bottom:12px;">
+            📍 在地图上选点（选填）
+          </button>
+          <div id="banner-map-picker" style="display:none;width:100%;height:320px;border-radius:var(--radius);border:1px solid var(--border);margin-top:12px;overflow:hidden;"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">排序序号</label>
+              <input type="number" id="banner-order" class="form-input" value="${banner ? banner.order : maxOrder + 1}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">是否上线</label>
+              <div class="toggle ${banner && banner.isOnline ? 'active' : 'active'}" id="banner-online-toggle" onclick="this.classList.toggle('active')"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBannerDescList() {
+      return bannerFormDescs.map((t, i) => `
+        <div class="paragraph-item">
+          <textarea class="form-textarea" onchange="bannerFormDescs[${i}]=this.value">${escHtml(t)}</textarea>
+          <button class="btn btn-sm btn-danger" onclick="removeBannerDesc(${i})">删除</button>
+        </div>
+      `).join('') || '<div style="color:var(--text-secondary);font-size:13px;padding:8px 0;">暂无段落</div>';
+    }
+
+    function addBannerDesc() {
+      bannerFormDescs.push('');
+      document.getElementById('banner-descs-list').innerHTML = renderBannerDescList();
+    }
+
+    function removeBannerDesc(i) {
+      bannerFormDescs.splice(i, 1);
+      document.getElementById('banner-descs-list').innerHTML = renderBannerDescList();
+    }
+
+    function renderBannerLinkList() {
+      return bannerFormLinks.map((l, i) => `
+        <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+          <input type="text" class="form-input" placeholder="链接文字" value="${escHtml(l.text)}"
+                 onchange="bannerFormLinks[${i}].text=this.value" style="flex:1;">
+          <input type="text" class="form-input" placeholder="https://..." value="${escHtml(l.url)}"
+                 onchange="bannerFormLinks[${i}].url=this.value" style="flex:2;">
+          <button class="btn btn-sm btn-danger" onclick="removeBannerLink(${i})">删除</button>
+        </div>
+      `).join('') || '<div style="color:var(--text-secondary);font-size:13px;padding:8px 0;">暂无链接</div>';
+    }
+
+    function addBannerLink() {
+      bannerFormLinks.push({ text: '', url: '' });
+      document.getElementById('banner-links-list').innerHTML = renderBannerLinkList();
+    }
+
+    function removeBannerLink(i) {
+      bannerFormLinks.splice(i, 1);
+      document.getElementById('banner-links-list').innerHTML = renderBannerLinkList();
+    }
+
+    async function onBannerCoverChange(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const url = await uploadImageToCOS(file, 'banners');
+      if (url) {
+        bannerCoverBase64 = url;
+        document.getElementById('banner-cover-preview').innerHTML =
+          `<img src="${url}" style="width:120px;height:80px;object-fit:cover;border-radius:4px;">`;
+      }
+      input.value = '';
+    }
+
+    function saveBanner() {
+      document.querySelectorAll('#banner-descs-list textarea').forEach((el, i) => { bannerFormDescs[i] = el.value; });
+      document.querySelectorAll('#banner-links-list input[placeholder="链接文字"]').forEach((el, i) => { if (bannerFormLinks[i]) bannerFormLinks[i].text = el.value; });
+      document.querySelectorAll('#banner-links-list input[placeholder="https://..."]').forEach((el, i) => { if (bannerFormLinks[i]) bannerFormLinks[i].url = el.value; });
+
+      const title = document.getElementById('banner-title').value.trim();
+      const errorEl = document.getElementById('banner-form-error');
+      if (!title) {
+        errorEl.textContent = '请填写标题';
+        errorEl.style.display = 'block';
+        return;
+      }
+      errorEl.style.display = 'none';
+
+      const cover = bannerCoverBase64 || (editingId ? ((appData.banners || []).find(b => b.id === editingId) || {}).coverImage || '' : '');
+      const lng = parseFloat(document.getElementById('banner-lng').value) || 0;
+      const lat = parseFloat(document.getElementById('banner-lat').value) || 0;
+      const order = parseInt(document.getElementById('banner-order').value) || 1;
+      const isOnline = document.getElementById('banner-online-toggle').classList.contains('active');
+
+      const banner = {
+        id: editingId || genId('banner'),
+        title,
+        coverImage: cover,
+        desc: bannerFormDescs.filter(t => t.trim()),
+        links: bannerFormLinks.filter(l => l.text.trim() || l.url.trim()),
+        lng, lat, order, isOnline
+      };
+
+      if (!appData.banners) appData.banners = [];
+      if (editingId) {
+        const idx = appData.banners.findIndex(b => b.id === editingId);
+        appData.banners[idx] = banner;
+      } else {
+        appData.banners.push(banner);
+      }
+      saveData(appData);
+      renderBannerList();
+    }
+
+    function deleteBanner(id) {
+      const banner = (appData.banners || []).find(b => b.id === id);
+      showConfirm('删除确认', `确认删除海报「${banner.title}」吗？`, () => {
+        appData.banners = appData.banners.filter(b => b.id !== id);
+        saveData(appData);
+        renderBannerList();
+      });
+    }
+
+    function toggleBannerOnline(id) {
+      const banner = (appData.banners || []).find(b => b.id === id);
+      if (banner) { banner.isOnline = !banner.isOnline; saveData(appData); renderBannerList(); }
+    }
+
+    let bannerPickerMap = null;
+    let bannerPickerMarker = null;
+
+    function toggleBannerMapPicker() {
+      const el = document.getElementById('banner-map-picker');
+      if (!el) return;
+      if (el.style.display === 'block') { el.style.display = 'none'; return; }
+      el.style.display = 'block';
+      if (!bannerPickerMap) {
+        const lng = parseFloat(document.getElementById('banner-lng').value) || 112.559172;
+        const lat = parseFloat(document.getElementById('banner-lat').value) || 37.426674;
+        bannerPickerMap = new AMap.Map('banner-map-picker', { zoom: 15, center: [lng, lat], logoPosition: 'LB' });
+        bannerPickerMap.on('click', e => setBannerPickerCoords(e.lnglat.lng, e.lnglat.lat));
+      } else { bannerPickerMap.resize(); }
+      const lng = parseFloat(document.getElementById('banner-lng').value);
+      const lat = parseFloat(document.getElementById('banner-lat').value);
+      if (lng && lat) { placeBannerPickerMarker(lng, lat); bannerPickerMap.setCenter([lng, lat]); }
+    }
+
+    function placeBannerPickerMarker(lng, lat) {
+      if (bannerPickerMarker) bannerPickerMap.remove(bannerPickerMarker);
+      bannerPickerMarker = new AMap.Marker({ position: [lng, lat], draggable: true });
+      bannerPickerMarker.on('dragend', () => {
+        const pos = bannerPickerMarker.getPosition();
+        setBannerPickerCoords(pos.lng, pos.lat);
+      });
+      bannerPickerMarker.setMap(bannerPickerMap);
+    }
+
+    function setBannerPickerCoords(lng, lat) {
+      document.getElementById('banner-lng').value = parseFloat(lng.toFixed(6));
+      document.getElementById('banner-lat').value = parseFloat(lat.toFixed(6));
+      placeBannerPickerMarker(lng, lat);
+    }
+
+    function updateBannerPickerMarker() {
+      if (!bannerPickerMap) return;
+      const lng = parseFloat(document.getElementById('banner-lng').value);
+      const lat = parseFloat(document.getElementById('banner-lat').value);
+      if (lng && lat && lng >= 73 && lng <= 135 && lat >= 3 && lat <= 53) {
+        placeBannerPickerMarker(lng, lat);
+        bannerPickerMap.setCenter([lng, lat]);
+      }
+    }
+
+    // ==================== 初始化 ====================
+    function init() {
+      switchSection('spots');
+    }
+    init();
+  </script>
+</body>
+</html>
